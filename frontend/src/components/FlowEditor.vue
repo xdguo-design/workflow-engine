@@ -51,13 +51,20 @@ import '@vue-flow/core/dist/theme-default.css'
 import '@vue-flow/controls/dist/style.css'
 import '@vue-flow/minimap/dist/style.css'
 import { useWorkflowStore } from '../stores/workflow.js'
+import SimpleNode from './SimpleNode.vue'
 import SubflowNode from './SubflowNode.vue'
 import SubflowViewer from './SubflowViewer.vue'
 
 const store = useWorkflowStore()
 const { screenToFlowPosition, updateNode, updateEdge } = useVueFlow()
 
-const nodeTypes = { subflow: SubflowNode }
+const nodeTypes = {
+  start: SimpleNode,
+  end: SimpleNode,
+  task: SimpleNode,
+  condition: SimpleNode,
+  subflow: SubflowNode
+}
 
 // 子流程查看器
 const subflowViewerVisible = ref(false)
