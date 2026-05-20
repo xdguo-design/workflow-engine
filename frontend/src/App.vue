@@ -215,8 +215,30 @@ watch(startNodeSchema, (schema) => {
     }
     formInputs.value = inputs
     testInputMode.value = 'form'
+  } else {
+    testInputMode.value = 'json'
   }
 }, { immediate: true })
+
+// 打开测试面板时重新初始化表单
+watch(showTestPanel, (visible) => {
+  if (visible) {
+    const schema = startNodeSchema.value
+    if (schema?.properties) {
+      const inputs = {}
+      for (const [name, def] of Object.entries(schema.properties)) {
+        if (def.type === 'boolean') inputs[name] = false
+        else if (def.type === 'integer') inputs[name] = 0
+        else if (def.type === 'number') inputs[name] = 0
+        else inputs[name] = ''
+      }
+      formInputs.value = inputs
+      testInputMode.value = 'form'
+    } else {
+      testInputMode.value = 'json'
+    }
+  }
+})
 let searchTimer = null
 
 document.addEventListener('click', (e) => {
