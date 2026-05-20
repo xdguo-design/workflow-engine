@@ -1,0 +1,6 @@
+spring:
+  profiles:
+    active: sqlite
+
+server:
+  port: 8080

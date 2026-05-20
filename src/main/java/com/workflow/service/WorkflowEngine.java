@@ -1,0 +1,429 @@
+package com.workflow.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.workflow.dto.*;
+import com.workflow.entity.*;
+import com.workflow.repository.*;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class WorkflowEngine {
+
+    private final WorkflowDefinitionRepository workflowRepo;
+    private final NodeDefinitionRepository nodeRepo;
+    private final EdgeDefinitionRepository edgeRepo;
+    private final WorkflowExecutionRepository executionRepo;
+    private final NodeExecutionRepository nodeExecutionRepo;
+    private final ObjectMapper objectMapper;
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    @Transactional
+    public ExecutionResponse execute(Long workflowId, Map<String, Object> context) {
+        WorkflowDefinition workflow = workflowRepo.findById(workflowId)
+                .orElseThrow(() -> new RuntimeException("Workflow not found: " + workflowId));
+
+        List<NodeDefinition> nodes = nodeRepo.findByWorkflowId(workflowId);
+        List<EdgeDefinition> edges = edgeRepo.findByWorkflowId(workflowId);
+
+        Map<String, NodeDefinition> nodeMap = nodes.stream()
+                .collect(Collectors.toMap(NodeDefinition::getNodeId, n -> n));
+        Map<String, List<EdgeDefinition>> outgoingEdges = edges.stream()
+                .collect(Collectors.groupingBy(EdgeDefinition::getSourceNodeId));
+
+        // 构建边 ID 映射，用于执行路径记录
+        Map<String, String> edgeKeyToId = edges.stream()
+                .collect(Collectors.toMap(
+                        e -> e.getSourceNodeId() + "->" + e.getTargetNodeId(),
+                        EdgeDefinition::getEdgeId,
+                        (a, b) -> a));
+
+        WorkflowExecution execution = new WorkflowExecution();
+        execution.setWorkflowId(workflowId);
+        execution.setStatus("RUNNING");
+        execution.setStartTime(LocalDateTime.now());
+        execution.setContext(toJsonSafe(context != null ? context : new HashMap<>()));
+        execution = executionRepo.save(execution);
+
+        Map<String, Object> executionContext = context != null ? new HashMap<>(context) : new HashMap<>();
+        List<String> executedEdgeIds = new ArrayList<>();
+        List<String> executedNodeIds = new ArrayList<>();
+
+        try {
+            NodeDefinition startNode = nodes.stream()
+                    .filter(n -> "START".equals(n.getNodeType()))
+                    .findFirst()
+                    .orElseThrow(() -> new RuntimeException("No START node found"));
+
+            NodeDefinition currentNode = startNode;
+
+            while (currentNode != null) {
+                NodeExecution nodeExecution = new NodeExecution();
+                nodeExecution.setExecutionId(execution.getId());
+                nodeExecution.setNodeId(currentNode.getNodeId());
+                nodeExecution.setNodeName(currentNode.getName());
+                nodeExecution.setNodeType(currentNode.getNodeType());
+                nodeExecution.setStatus("RUNNING");
+                nodeExecution.setStartTime(LocalDateTime.now());
+                nodeExecution.setInputData(toJsonSafe(executionContext));
+                executedNodeIds.add(currentNode.getNodeId());
+
+                // END 节点：结束流程
+                if ("END".equals(currentNode.getNodeType())) {
+                    nodeExecution.setStatus("COMPLETED");
+                    nodeExecution.setEndTime(LocalDateTime.now());
+                    nodeExecution.setOutputData(toJsonSafe(executionContext));
+                    nodeExecutionRepo.save(nodeExecution);
+                    break;
+                }
+
+                // TASK 节点：执行任务
+                if ("TASK".equals(currentNode.getNodeType())) {
+                    processTaskNode(currentNode, executionContext);
+                }
+
+                nodeExecution.setStatus("COMPLETED");
+                nodeExecution.setEndTime(LocalDateTime.now());
+                nodeExecution.setOutputData(toJsonSafe(executionContext));
+                nodeExecutionRepo.save(nodeExecution);
+
+                // 查找下一条边
+                List<EdgeDefinition> outEdges = outgoingEdges.getOrDefault(
+                        currentNode.getNodeId(), Collections.emptyList());
+
+                if (outEdges.isEmpty()) {
+                    break;
+                }
+
+                // CONDITION 节点：根据规则判断走哪条边
+                EdgeDefinition chosenEdge;
+                if ("CONDITION".equals(currentNode.getNodeType())) {
+                    chosenEdge = evaluateConditionBranch(outEdges, executionContext, executedEdgeIds, edgeKeyToId);
+                } else {
+                    // 非条件节点：走第一条出边
+                    chosenEdge = outEdges.get(0);
+                }
+
+                if (chosenEdge != null) {
+                    executedEdgeIds.add(chosenEdge.getEdgeId());
+                    currentNode = nodeMap.get(chosenEdge.getTargetNodeId());
+                } else {
+                    break;
+                }
+            }
+
+            execution.setStatus("COMPLETED");
+            execution.setEndTime(LocalDateTime.now());
+            execution.setContext(toJsonSafe(executionContext));
+            execution = executionRepo.save(execution);
+
+        } catch (Exception e) {
+            log.error("Workflow execution failed", e);
+            execution.setStatus("FAILED");
+            execution.setErrorMessage(e.getMessage());
+            execution.setEndTime(LocalDateTime.now());
+            execution = executionRepo.save(execution);
+        }
+
+        return toExecutionResponse(execution, executedNodeIds, executedEdgeIds);
+    }
+
+    public ExecutionResponse getExecution(Long executionId) {
+        WorkflowExecution execution = executionRepo.findById(executionId)
+                .orElseThrow(() -> new RuntimeException("Execution not found: " + executionId));
+        return toExecutionResponse(execution, null, null);
+    }
+
+    public List<NodeExecutionResponse> getNodeExecutions(Long executionId) {
+        return nodeExecutionRepo.findByExecutionId(executionId).stream()
+                .map(this::toNodeExecutionResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public ExecutionResponse cancelExecution(Long executionId) {
+        WorkflowExecution execution = executionRepo.findById(executionId)
+                .orElseThrow(() -> new RuntimeException("Execution not found: " + executionId));
+        if ("RUNNING".equals(execution.getStatus())) {
+            execution.setStatus("FAILED");
+            execution.setErrorMessage("Cancelled by user");
+            execution.setEndTime(LocalDateTime.now());
+            execution = executionRepo.save(execution);
+        }
+        return toExecutionResponse(execution, null, null);
+    }
+
+    /**
+     * 根据规则类型判断走哪条边
+     */
+    private EdgeDefinition evaluateConditionBranch(List<EdgeDefinition> edges,
+                                                     Map<String, Object> context,
+                                                     List<String> executedEdgeIds,
+                                                     Map<String, String> edgeKeyToId) {
+        EdgeDefinition defaultEdge = null;
+
+        for (EdgeDefinition edge : edges) {
+            if (Boolean.TRUE.equals(edge.getIsDefault())) {
+                defaultEdge = edge;
+                continue;
+            }
+
+            String ruleType = edge.getRuleType();
+            if (ruleType == null) ruleType = "EXPRESSION";
+
+            boolean matched = switch (ruleType) {
+                case "HTTP" -> evaluateHttpRule(edge.getRuleConfig(), context);
+                case "METHOD" -> evaluateMethodRule(edge.getRuleConfig(), context);
+                default -> evaluateExpressionRule(edge.getRuleConfig(), edge.getConditionGroup(), context);
+            };
+
+            if (matched) {
+                return edge;
+            }
+        }
+
+        if (defaultEdge != null) {
+            return defaultEdge;
+        }
+
+        throw new RuntimeException("No matching condition and no default edge");
+    }
+
+    /**
+     * EXPRESSION 规则：兼容原有的 conditionGroup，也支持简单的 ruleConfig 表达式
+     */
+    private boolean evaluateExpressionRule(String ruleConfig, String conditionGroup, Map<String, Object> context) {
+        // 优先使用新的 ruleConfig（简单表达式格式：field operator value）
+        if (ruleConfig != null && !ruleConfig.isBlank()) {
+            return evaluateSimpleExpression(ruleConfig, context);
+        }
+        // 兼容旧的 conditionGroup
+        if (conditionGroup != null && !conditionGroup.isEmpty()) {
+            try {
+                ConditionGroupDto group = objectMapper.readValue(conditionGroup, ConditionGroupDto.class);
+                return evaluateConditionGroup(group, context);
+            } catch (JsonProcessingException e) {
+                throw new RuntimeException("Invalid condition group", e);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 简单表达式求值：支持 "field operator value" 格式
+     * 例如：score >= 60, status == active, amount > 1000
+     */
+    private boolean evaluateSimpleExpression(String expression, Map<String, Object> context) {
+        String expr = expression.trim();
+        // 支持的操作符（按长度降序，避免 >= 被 > 匹配）
+        String[] operators = {">=", "<=", "!=", "==", ">", "<", "=", "contains", "not_contains"};
+        for (String op : operators) {
+            int idx = expr.indexOf(op);
+            if (idx > 0) {
+                String field = expr.substring(0, idx).trim();
+                String value = expr.substring(idx + op.length()).trim().replaceAll("^['\"]|['\"]$", "");
+                Object fieldValue = context.get(field);
+                return evaluateOperator(fieldValue, mapOperator(op), value);
+            }
+        }
+        return false;
+    }
+
+    private String mapOperator(String op) {
+        return switch (op) {
+            case "=" -> "EQ";
+            case "==" -> "EQ";
+            case "!=" -> "NE";
+            case ">" -> "GT";
+            case ">=" -> "GE";
+            case "<" -> "LT";
+            case "<=" -> "LE";
+            case "contains" -> "CONTAINS";
+            case "not_contains" -> "NOT_CONTAINS";
+            default -> op;
+        };
+    }
+
+    /**
+     * HTTP 规则：POST 请求到指定 URL，返回 true/false
+     * ruleConfig 格式：{"url": "http://...", "timeout": 5000}
+     */
+    private boolean evaluateHttpRule(String ruleConfig, Map<String, Object> context) {
+        if (ruleConfig == null || ruleConfig.isBlank()) return false;
+        try {
+            Map<String, Object> config = objectMapper.readValue(ruleConfig, new TypeReference<>() {});
+            String url = (String) config.get("url");
+            if (url == null) return false;
+
+            int timeout = config.get("timeout") != null ? ((Number) config.get("timeout")).intValue() : 5000;
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(context, headers);
+
+            ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.POST, request, Map.class);
+            if (response.getBody() != null) {
+                Object result = response.getBody().get("result");
+                if (result instanceof Boolean) return (Boolean) result;
+                if (result instanceof String) return Boolean.parseBoolean((String) result);
+                // 如果返回的是非空对象，认为匹配
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            log.warn("HTTP rule evaluation failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * METHOD 规则：调用 Spring Bean 方法
+     * ruleConfig 格式：{"bean": "beanName", "method": "methodName"}
+     */
+    private boolean evaluateMethodRule(String ruleConfig, Map<String, Object> context) {
+        if (ruleConfig == null || ruleConfig.isBlank()) return false;
+        try {
+            Map<String, Object> config = objectMapper.readValue(ruleConfig, new TypeReference<>() {});
+            String beanName = (String) config.get("bean");
+            String methodName = (String) config.get("method");
+            if (beanName == null || methodName == null) return false;
+
+            // 通过 ApplicationContext 获取 Bean
+            Object bean = applicationContext.getBean(beanName);
+            // 查找接受 Map 参数的方法
+            java.lang.reflect.Method method = Arrays.stream(bean.getClass().getMethods())
+                    .filter(m -> m.getName().equals(methodName))
+                    .findFirst()
+                    .orElseThrow(() -> new RuntimeException("Method not found: " + methodName));
+
+            Object result = method.invoke(bean, context);
+            if (result instanceof Boolean) return (Boolean) result;
+            return result != null;
+        } catch (Exception e) {
+            log.warn("METHOD rule evaluation failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private final org.springframework.context.ApplicationContext applicationContext;
+
+    {
+        // 通过 setter 注入 ApplicationContext
+    }
+
+    // 需要注入 ApplicationContext
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setApplicationContext(org.springframework.context.ApplicationContext ctx) {
+        // 通过字段注入
+    }
+
+    // 改用构造器注入
+    // 已在类顶部通过 @RequiredArgsConstructor 和 final 字段注入
+
+    private void processTaskNode(NodeDefinition node, Map<String, Object> context) {
+        if (node.getConfig() != null && !node.getConfig().isEmpty()) {
+            try {
+                Map<String, Object> config = objectMapper.readValue(node.getConfig(),
+                        new TypeReference<>() {});
+                if (config.containsKey("outputs")) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> outputs = (Map<String, Object>) config.get("outputs");
+                    for (Map.Entry<String, Object> entry : outputs.entrySet()) {
+                        context.put(entry.getKey(), entry.getValue());
+                    }
+                }
+            } catch (JsonProcessingException ignored) {
+            }
+        }
+    }
+
+    boolean evaluateConditionGroup(ConditionGroupDto group, Map<String, Object> context) {
+        if (group.getConditions() == null || group.getConditions().isEmpty()) {
+            return true;
+        }
+        for (ConditionDto condition : group.getConditions()) {
+            Object fieldValue = context.get(condition.getField());
+            boolean result = evaluateOperator(fieldValue, condition.getOperator(), condition.getValue());
+            if ("AND".equals(group.getLogic()) && !result) return false;
+            if ("OR".equals(group.getLogic()) && result) return true;
+        }
+        return "AND".equals(group.getLogic());
+    }
+
+    boolean evaluateOperator(Object fieldValue, String operator, String expectedValue) {
+        if (fieldValue == null) {
+            return "IS_EMPTY".equals(operator);
+        }
+        String strValue = String.valueOf(fieldValue);
+        return switch (operator) {
+            case "EQ" -> strValue.equals(expectedValue);
+            case "NE" -> !strValue.equals(expectedValue);
+            case "GT" -> compareNumbers(strValue, expectedValue) > 0;
+            case "GE" -> compareNumbers(strValue, expectedValue) >= 0;
+            case "LT" -> compareNumbers(strValue, expectedValue) < 0;
+            case "LE" -> compareNumbers(strValue, expectedValue) <= 0;
+            case "CONTAINS" -> strValue.contains(expectedValue);
+            case "NOT_CONTAINS" -> !strValue.contains(expectedValue);
+            case "IS_NOT_EMPTY" -> !strValue.isEmpty();
+            case "IS_EMPTY" -> strValue.isEmpty();
+            default -> false;
+        };
+    }
+
+    private int compareNumbers(String a, String b) {
+        try {
+            return Double.compare(Double.parseDouble(a), Double.parseDouble(b));
+        } catch (NumberFormatException e) {
+            return a.compareTo(b);
+        }
+    }
+
+    private String toJsonSafe(Object obj) {
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (JsonProcessingException e) {
+            return "{}";
+        }
+    }
+
+    private ExecutionResponse toExecutionResponse(WorkflowExecution e, List<String> executedNodeIds, List<String> executedEdgeIds) {
+        ExecutionResponse resp = new ExecutionResponse();
+        resp.setId(e.getId());
+        resp.setWorkflowId(e.getWorkflowId());
+        resp.setStatus(e.getStatus());
+        resp.setContext(e.getContext());
+        resp.setErrorMessage(e.getErrorMessage());
+        resp.setStartTime(e.getStartTime());
+        resp.setEndTime(e.getEndTime());
+        if (executedNodeIds != null) resp.setExecutedNodeIds(executedNodeIds);
+        if (executedEdgeIds != null) resp.setExecutedEdgeIds(executedEdgeIds);
+        return resp;
+    }
+
+    private NodeExecutionResponse toNodeExecutionResponse(NodeExecution ne) {
+        NodeExecutionResponse resp = new NodeExecutionResponse();
+        resp.setId(ne.getId());
+        resp.setExecutionId(ne.getExecutionId());
+        resp.setNodeId(ne.getNodeId());
+        resp.setNodeName(ne.getNodeName());
+        resp.setNodeType(ne.getNodeType());
+        resp.setStatus(ne.getStatus());
+        resp.setInputData(ne.getInputData());
+        resp.setOutputData(ne.getOutputData());
+        resp.setStartTime(ne.getStartTime());
+        resp.setEndTime(ne.getEndTime());
+        return resp;
+    }
+}
