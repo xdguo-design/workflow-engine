@@ -186,6 +186,7 @@ public class WorkflowEngine {
             boolean matched = switch (ruleType) {
                 case "HTTP" -> evaluateHttpRule(edge.getRuleConfig(), context);
                 case "METHOD" -> evaluateMethodRule(edge.getRuleConfig(), context);
+                case "REGEX" -> evaluateRegexRule(edge.getRuleConfig(), context);
                 default -> evaluateExpressionRule(edge.getRuleConfig(), edge.getConditionGroup(), context);
             };
 
@@ -284,6 +285,37 @@ public class WorkflowEngine {
             return false;
         } catch (Exception e) {
             log.warn("HTTP rule evaluation failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * REGEX 规则：根据正则表达式匹配上下文字段值
+     * ruleConfig 格式：{"field": "fieldName", "pattern": "regex", "flags": "i|m|s"}
+     */
+    private boolean evaluateRegexRule(String ruleConfig, Map<String, Object> context) {
+        if (ruleConfig == null || ruleConfig.isBlank()) return false;
+        try {
+            Map<String, Object> config = objectMapper.readValue(ruleConfig, new TypeReference<>() {});
+            String field = (String) config.get("field");
+            String pattern = (String) config.get("pattern");
+            if (field == null || pattern == null) return false;
+
+            Object fieldValue = context.get(field);
+            if (fieldValue == null) return false;
+
+            String flags = (String) config.get("flags");
+            int regexFlags = 0;
+            if (flags != null) {
+                if (flags.contains("i")) regexFlags |= java.util.regex.Pattern.CASE_INSENSITIVE;
+                if (flags.contains("m")) regexFlags |= java.util.regex.Pattern.MULTILINE;
+                if (flags.contains("s")) regexFlags |= java.util.regex.Pattern.DOTALL;
+            }
+
+            java.util.regex.Pattern compiled = java.util.regex.Pattern.compile(pattern, regexFlags);
+            return compiled.matcher(fieldValue.toString()).find();
+        } catch (Exception e) {
+            log.warn("REGEX rule evaluation failed: {}", e.getMessage());
             return false;
         }
     }
