@@ -54,8 +54,8 @@ html, body, #app {
   flex-shrink: 0;
 }
 
-.node-icon.start { background: #e8f5e9; color: #4caf50; }
-.node-icon.end { background: #fce4ec; color: #e91e63; }
+.node-icon.start { background: #e8f5e9; color: #43a047; }
+.node-icon.end { background: #ffebee; color: #e53935; }
 .node-icon.task { background: #e3f2fd; color: #2196f3; }
 .node-icon.condition { background: #fff3e0; color: #ff9800; }
 .node-icon.subflow { background: #f3e5f5; color: #9c27b0; }
@@ -547,28 +547,28 @@ html, body, #app {
 }
 
 /* ========== 节点颜色 ========== */
-/* START 节点：蓝色 */
+/* START 节点：绿色 */
 .vue-flow__node-start {
-  background: #e3f2fd !important;
-  border: 2px solid #1976d2 !important;
+  background: #e8f5e9 !important;
+  border: 2px solid #43a047 !important;
   border-radius: 8px !important;
-  color: #0d47a1;
+  color: #1b5e20;
 }
 .vue-flow__node-start.selected {
-  border-color: #0d47a1 !important;
-  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.3);
+  border-color: #2e7d32 !important;
+  box-shadow: 0 0 0 3px rgba(67, 160, 71, 0.3);
 }
 
-/* END 节点：灰色 */
+/* END 节点：红色 */
 .vue-flow__node-end {
-  background: #f5f5f5 !important;
-  border: 2px solid #9e9e9e !important;
+  background: #ffebee !important;
+  border: 2px solid #e53935 !important;
   border-radius: 8px !important;
-  color: #616161;
+  color: #b71c1c;
 }
 .vue-flow__node-end.selected {
-  border-color: #757575 !important;
-  box-shadow: 0 0 0 3px rgba(158, 158, 158, 0.3);
+  border-color: #c62828 !important;
+  box-shadow: 0 0 0 3px rgba(229, 57, 53, 0.3);
 }
 
 /* TASK 节点：绿色 */
@@ -607,12 +607,35 @@ html, body, #app {
   box-shadow: 0 0 0 3px rgba(156, 39, 176, 0.3);
 }
 
+/* ========== 边颜色（是/否/普通） ========== */
+.vue-flow__edge.edge-yes .vue-flow__edge-path {
+  stroke: #43a047 !important;
+  stroke-width: 2.5 !important;
+}
+.vue-flow__edge.edge-no .vue-flow__edge-path {
+  stroke: #e53935 !important;
+  stroke-width: 2.5 !important;
+}
+.vue-flow__edge.edge-normal .vue-flow__edge-path {
+  stroke: #9e9e9e !important;
+  stroke-width: 2 !important;
+}
+.vue-flow__edge.edge-yes .vue-flow__arrowhead polygon {
+  fill: #43a047 !important;
+}
+.vue-flow__edge.edge-no .vue-flow__arrowhead polygon {
+  fill: #e53935 !important;
+}
+
 /* ========== 执行链路高亮 ========== */
-/* 执行过的边：绿色加粗 */
+/* 执行过的边：青色加粗 */
 .vue-flow__edge.executed .vue-flow__edge-path {
-  stroke: #4caf50 !important;
+  stroke: #00bcd4 !important;
   stroke-width: 3 !important;
   animation: executed-pulse 1.5s ease-in-out infinite;
+}
+.vue-flow__edge.executed .vue-flow__arrowhead polygon {
+  fill: #00bcd4 !important;
 }
 
 @keyframes executed-pulse {

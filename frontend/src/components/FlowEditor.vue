@@ -77,10 +77,10 @@ const defaultEdgeOptions = computed(() => ({
 // 节点颜色映射
 function getNodeColor(type) {
   switch (type) {
-    case 'start': return { bg: '#e3f2fd', border: '#1976d2', text: '#0d47a1' }
-    case 'end': return { bg: '#f5f5f5', border: '#9e9e9e', text: '#616161' }
-    case 'task': return { bg: '#e8f5e9', border: '#4caf50', text: '#1b5e20' }
-    case 'condition': return { bg: '#fff3e0', border: '#ff9800', text: '#e65100' }
+    case 'start': return { bg: '#e8f5e9', border: '#43a047', text: '#1b5e20' }
+    case 'end': return { bg: '#ffebee', border: '#e53935', text: '#b71c1c' }
+    case 'task': return { bg: '#e3f2fd', border: '#1e88e5', text: '#0d47a1' }
+    case 'condition': return { bg: '#fff3e0', border: '#fb8c00', text: '#e65100' }
     case 'subflow': return { bg: '#f3e5f5', border: '#9c27b0', text: '#6a1b9a' }
     default: return { bg: '#fff', border: '#ddd', text: '#333' }
   }
@@ -89,31 +89,47 @@ function getNodeColor(type) {
 // 边颜色（根据规则类型和执行状态）
 function getEdgeStyle(edge) {
   const executed = store.wasEdgeExecuted(edge.id)
-  const ruleType = edge.data?.ruleType || 'EXPRESSION'
-
-  // 执行后高亮
   if (executed) {
     return {
-      stroke: '#4caf50',
+      stroke: '#00bcd4',
       strokeWidth: 3,
       animated: true,
-      labelStyle: { fill: '#4caf50', fontWeight: 600 }
+      labelStyle: { fill: '#00bcd4', fontWeight: 600 },
+      class: 'executed'
     }
   }
 
-  // 未执行：根据规则类型着色
-  const color = {
-    EXPRESSION: '#888',
-    HTTP: '#2196f3',
-    METHOD: '#9c27b0'
-  }[ruleType] || '#888'
+  const colorClass = getEdgeColorClass(edge)
+  const colorMap = {
+    'edge-yes': '#43a047',
+    'edge-no': '#e53935',
+    'edge-normal': '#9e9e9e'
+  }
+  const color = colorMap[colorClass] || '#9e9e9e'
 
   return {
     stroke: color,
     strokeWidth: 2,
     animated: false,
-    labelStyle: { fill: color }
+    labelStyle: { fill: color },
+    class: colorClass
   }
+}
+
+function getEdgeColorClass(edge) {
+  const label = (edge.label || '').toLowerCase()
+  const noKeywords = ['否', '拒绝', '失败', 'reject', 'no', 'false', '不']
+  const yesKeywords = ['是', '通过', '成功', 'yes', 'ok', 'true', '合格', '优秀']
+  if (noKeywords.some(k => label.includes(k))) return 'edge-no'
+  if (yesKeywords.some(k => label.includes(k))) return 'edge-yes'
+
+  const sourceNode = store.nodes.find(n => n.id === edge.source)
+  if (sourceNode?.type === 'condition') {
+    const isDefault = edge.data?.isDefault === true
+    return isDefault ? 'edge-no' : 'edge-yes'
+  }
+
+  return 'edge-normal'
 }
 
 function onNodeClick(event) {
