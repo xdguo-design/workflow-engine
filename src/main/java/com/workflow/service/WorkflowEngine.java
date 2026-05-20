@@ -69,6 +69,10 @@ public class WorkflowEngine {
                     .findFirst()
                     .orElseThrow(() -> new RuntimeException("No START node found"));
 
+            if (startNode.getInputSchema() != null && !startNode.getInputSchema().isBlank()) {
+                validateInputSchema(startNode.getInputSchema(), executionContext);
+            }
+
             NodeDefinition currentNode = startNode;
 
             while (currentNode != null) {
@@ -386,6 +390,63 @@ public class WorkflowEngine {
 
     // 改用构造器注入
     // 已在类顶部通过 @RequiredArgsConstructor 和 final 字段注入
+
+    private void validateInputSchema(String schemaJson, Map<String, Object> context) {
+        try {
+            Map<String, Object> schema = objectMapper.readValue(schemaJson, new TypeReference<>() {});
+            String type = (String) schema.get("type");
+            if (!"object".equals(type)) return;
+
+            @SuppressWarnings("unchecked")
+            Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
+            if (properties == null) return;
+
+            @SuppressWarnings("unchecked")
+            java.util.List<String> required = (java.util.List<String>) schema.get("required");
+            if (required != null) {
+                for (String field : required) {
+                    if (!context.containsKey(field)) {
+                        throw new RuntimeException("缺少必填参数: " + field);
+                    }
+                }
+            }
+
+            for (Map.Entry<String, Object> entry : properties.entrySet()) {
+                String fieldName = entry.getKey();
+                Object value = context.get(fieldName);
+                if (value == null) continue;
+
+                @SuppressWarnings("unchecked")
+                Map<String, Object> fieldSchema = (Map<String, Object>) entry.getValue();
+                String expectedType = (String) fieldSchema.get("type");
+                if (expectedType == null) continue;
+
+                String actualType = getTypeName(value);
+                if (!isTypeCompatible(expectedType, actualType)) {
+                    throw new RuntimeException("参数 " + fieldName + " 应为 " + expectedType + " 类型，实际为 " + actualType);
+                }
+            }
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Schema validation skipped: {}", e.getMessage());
+        }
+    }
+
+    private String getTypeName(Object value) {
+        if (value instanceof Integer || value instanceof Long) return "integer";
+        if (value instanceof Double || value instanceof Float) return "number";
+        if (value instanceof Boolean) return "boolean";
+        if (value instanceof String) return "string";
+        if (value instanceof java.util.List) return "array";
+        if (value instanceof java.util.Map) return "object";
+        return "unknown";
+    }
+
+    private boolean isTypeCompatible(String expected, String actual) {
+        if (expected.equals(actual)) return true;
+        return "number".equals(expected) && "integer".equals(actual);
+    }
 
     private void processTaskNode(NodeDefinition node, Map<String, Object> context) {
         if (node.getConfig() != null && !node.getConfig().isEmpty()) {
