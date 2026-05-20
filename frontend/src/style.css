@@ -761,3 +761,21 @@ html, body, #app {
   color: #888;
   font-size: 11px;
 }
+
+/* ========== 规则编辑器 ========== */
+.regex-flags {
+  display: flex;
+  gap: 12px;
+}
+
+.flag-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.flag-option input[type="checkbox"] {
+  width: auto;
+}

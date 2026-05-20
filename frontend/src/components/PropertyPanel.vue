@@ -72,11 +72,89 @@
           默认出边
         </label>
       </div>
+      <div class="form-group">
+        <label>规则类型</label>
+        <select
+          :value="selectedEdgeData.data?.ruleType || 'EXPRESSION'"
+          @change="store.updateEdgeData(selectedEdgeData.id, { ruleType: $event.target.value })"
+        >
+          <option value="EXPRESSION">条件表达式</option>
+          <option value="REGEX">正则表达式</option>
+          <option value="HTTP">HTTP 调用</option>
+          <option value="METHOD">内部方法</option>
+        </select>
+      </div>
+      <!-- 条件表达式编辑器 -->
       <ConditionEditor
-        v-if="selectedEdgeData.data?.conditionGroup"
-        :condition-group="selectedEdgeData.data.conditionGroup"
+        v-if="!['REGEX','HTTP','METHOD'].includes(selectedEdgeData.data?.ruleType)"
+        :condition-group="selectedEdgeData.data?.conditionGroup || { logic: 'AND', conditions: [] }"
         @update="store.updateEdgeData(selectedEdgeData.id, { conditionGroup: $event })"
       />
+      <!-- REGEX 编辑器 -->
+      <div v-if="selectedEdgeData.data?.ruleType === 'REGEX'" class="regex-editor">
+        <div class="form-group">
+          <label>字段名</label>
+          <input
+            :value="regexConfig.field"
+            placeholder="如：email"
+            @input="updateRegexConfig('field', $event.target.value)"
+          />
+        </div>
+        <div class="form-group">
+          <label>正则表达式</label>
+          <input
+            :value="regexConfig.pattern"
+            placeholder="如：^[\w]+@[\w]+\.[\w]+$"
+            @input="updateRegexConfig('pattern', $event.target.value)"
+          />
+        </div>
+        <div class="form-group">
+          <label>标志位</label>
+          <div class="regex-flags">
+            <label class="flag-option"><input type="checkbox" :checked="regexConfig.flags?.includes('i')" @change="toggleRegexFlag('i')" /> i 忽略大小写</label>
+            <label class="flag-option"><input type="checkbox" :checked="regexConfig.flags?.includes('m')" @change="toggleRegexFlag('m')" /> m 多行</label>
+            <label class="flag-option"><input type="checkbox" :checked="regexConfig.flags?.includes('s')" @change="toggleRegexFlag('s')" /> s dotall</label>
+          </div>
+        </div>
+      </div>
+      <!-- HTTP 配置 -->
+      <div v-if="selectedEdgeData.data?.ruleType === 'HTTP'" class="http-editor">
+        <div class="form-group">
+          <label>URL</label>
+          <input
+            :value="httpConfig.url"
+            placeholder="http://example.com/api/evaluate"
+            @input="updateHttpConfig('url', $event.target.value)"
+          />
+        </div>
+        <div class="form-group">
+          <label>超时(ms)</label>
+          <input
+            type="number"
+            :value="httpConfig.timeout || 5000"
+            @input="updateHttpConfig('timeout', parseInt($event.target.value))"
+          />
+        </div>
+      </div>
+      <!-- METHOD 配置 -->
+      <div v-if="selectedEdgeData.data?.ruleType === 'METHOD'" class="method-editor">
+        <div class="form-group">
+          <label>Bean 名称</label>
+          <input
+            :value="methodConfig.bean"
+            placeholder="myRuleService"
+            @input="updateMethodConfig('bean', $event.target.value)"
+          />
+        </div>
+        <div class="form-group">
+          <label>方法名</label>
+          <input
+            :value="methodConfig.method"
+            placeholder="evaluate"
+            @input="updateMethodConfig('method', $event.target.value)"
+          />
+        </div>
+      </div>
     </template>
   </div>
 
@@ -122,6 +200,50 @@ function updateDescription(value) {
   if (selectedNodeData.value) {
     store.updateNodeData(selectedNodeData.value.id, { description: value })
   }
+}
+
+// 规则配置解析
+const regexConfig = computed(() => {
+  const cfg = selectedEdgeData.value?.data?.ruleConfig
+  if (!cfg || selectedEdgeData.value?.data?.ruleType !== 'REGEX') return { field: '', pattern: '', flags: '' }
+  try { return JSON.parse(cfg) } catch { return { field: '', pattern: '', flags: '' } }
+})
+
+const httpConfig = computed(() => {
+  const cfg = selectedEdgeData.value?.data?.ruleConfig
+  if (!cfg || selectedEdgeData.value?.data?.ruleType !== 'HTTP') return { url: '', timeout: 5000 }
+  try { return JSON.parse(cfg) } catch { return { url: '', timeout: 5000 } }
+})
+
+const methodConfig = computed(() => {
+  const cfg = selectedEdgeData.value?.data?.ruleConfig
+  if (!cfg || selectedEdgeData.value?.data?.ruleType !== 'METHOD') return { bean: '', method: '' }
+  try { return JSON.parse(cfg) } catch { return { bean: '', method: '' } }
+})
+
+function updateRegexConfig(key, value) {
+  const current = { ...regexConfig.value, [key]: value }
+  store.updateEdgeData(selectedEdgeData.value.id, { ruleConfig: JSON.stringify(current) })
+}
+
+function toggleRegexFlag(flag) {
+  let flags = regexConfig.value.flags || ''
+  if (flags.includes(flag)) {
+    flags = flags.replace(flag, '')
+  } else {
+    flags += flag
+  }
+  updateRegexConfig('flags', flags)
+}
+
+function updateHttpConfig(key, value) {
+  const current = { ...httpConfig.value, [key]: value }
+  store.updateEdgeData(selectedEdgeData.value.id, { ruleConfig: JSON.stringify(current) })
+}
+
+function updateMethodConfig(key, value) {
+  const current = { ...methodConfig.value, [key]: value }
+  store.updateEdgeData(selectedEdgeData.value.id, { ruleConfig: JSON.stringify(current) })
 }
 </script>
 
