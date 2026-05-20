@@ -166,7 +166,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
   async function saveWorkflow() {
     if (!currentWorkflow.value) return
     const graphJson = JSON.stringify({ nodes: nodes.value, edges: edges.value })
-    const res = await api.updateWorkflow(currentWorkflow.value.id, { graphJson })
+    const res = await api.updateWorkflow(currentWorkflow.value.id, {
+      name: currentWorkflow.value.name,
+      graphJson
+    })
     currentWorkflow.value = res.data
     markSaved()
     return res.data

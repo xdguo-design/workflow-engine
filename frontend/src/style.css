@@ -81,6 +81,39 @@ html, body, #app {
   margin-right: 16px;
 }
 
+.workflow-name-editable {
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.workflow-name-editable:hover {
+  background: #f0f0f0;
+}
+
+.rename-hint {
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  margin-left: 4px;
+}
+
+.workflow-name-editable:hover .rename-hint {
+  opacity: 0.6;
+}
+
+.workflow-name-input {
+  font-size: 16px;
+  font-weight: 600;
+  margin-right: 16px;
+  padding: 2px 6px;
+  border: 2px solid #1976d2;
+  border-radius: 4px;
+  outline: none;
+  width: 200px;
+}
+
 .btn {
   padding: 6px 14px;
   border: 1px solid #ddd;

@@ -41,7 +41,21 @@
     <NodePanel />
     <div class="canvas-area">
       <div class="top-bar">
-        <span class="workflow-name">{{ store.currentWorkflow.name }}</span>
+        <span
+          v-if="!editingName"
+          class="workflow-name workflow-name-editable"
+          @click="startRename"
+          title="点击重命名"
+        >{{ store.currentWorkflow.name }} <span class="rename-hint">✏</span></span>
+        <input
+          v-else
+          ref="nameInput"
+          class="workflow-name-input"
+          v-model="tempName"
+          @blur="confirmRename"
+          @keyup.enter="confirmRename"
+          @keyup.escape="cancelRename"
+        />
         <span v-if="store.hasUnsavedChanges()" class="unsaved-dot" title="有未保存的修改">●</span>
         <div class="top-bar-spacer"></div>
         <button class="btn" @click="handleBack">← 返回</button>
@@ -138,7 +152,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useWorkflowStore } from './stores/workflow.js'
 import api from './api/index.js'
 import NodePanel from './components/NodePanel.vue'
@@ -157,6 +171,9 @@ const testInputJson = ref('{\n  "score": 85,\n  "status": "active"\n}')
 const testExecuting = ref(false)
 const testInputMode = ref('form')
 const formInputs = ref({})
+const editingName = ref(false)
+const tempName = ref('')
+const nameInput = ref(null)
 
 const startNodeSchema = computed(() => {
   const startNode = store.nodes.find(n => n.type === 'start')
@@ -252,6 +269,25 @@ function handleBack() {
 }
 
 async function handleSave() { await store.saveWorkflow(); alert('保存成功') }
+
+async function startRename() {
+  tempName.value = store.currentWorkflow.name
+  editingName.value = true
+  await nextTick()
+  nameInput.value?.focus()
+}
+
+async function confirmRename() {
+  const newName = tempName.value.trim()
+  editingName.value = false
+  if (!newName || newName === store.currentWorkflow.name) return
+  store.currentWorkflow.name = newName
+  await store.saveWorkflow()
+}
+
+function cancelRename() {
+  editingName.value = false
+}
 
 async function handleTestExecute() {
   try {
