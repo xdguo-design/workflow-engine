@@ -26,6 +26,60 @@
         ></textarea>
       </div>
 
+      <!-- 开始节点：参数定义 -->
+      <template v-if="selectedNodeData.type === 'start'">
+        <div class="schema-editor">
+          <div class="schema-header">
+            <label>参数定义</label>
+            <div class="schema-mode-toggle">
+              <button :class="['btn', 'btn-sm', schemaMode === 'visual' ? 'primary' : '']" @click="schemaMode = 'visual'">可视化</button>
+              <button :class="['btn', 'btn-sm', schemaMode === 'json' ? 'primary' : '']" @click="schemaMode = 'json'">JSON</button>
+            </div>
+          </div>
+
+          <!-- 可视化模式 -->
+          <div v-if="schemaMode === 'visual'" class="schema-visual">
+            <div v-for="(prop, idx) in schemaFields" :key="idx" class="schema-field-row">
+              <input
+                :value="prop.name"
+                placeholder="字段名"
+                @input="updateSchemaField(idx, 'name', $event.target.value)"
+              />
+              <select :value="prop.type" @change="updateSchemaField(idx, 'type', $event.target.value)">
+                <option value="string">string</option>
+                <option value="integer">integer</option>
+                <option value="number">number</option>
+                <option value="boolean">boolean</option>
+              </select>
+              <input
+                :value="prop.description"
+                placeholder="描述"
+                @input="updateSchemaField(idx, 'description', $event.target.value)"
+              />
+              <label class="required-check">
+                <input
+                  type="checkbox"
+                  :checked="prop.required"
+                  @change="updateSchemaField(idx, 'required', $event.target.checked)"
+                />
+                必填
+              </label>
+              <button class="remove-condition" @click="removeSchemaField(idx)">×</button>
+            </div>
+            <button class="add-condition-btn" @click="addSchemaField">+ 添加字段</button>
+          </div>
+
+          <!-- JSON 模式 -->
+          <div v-if="schemaMode === 'json'" class="schema-json">
+            <textarea
+              :value="schemaJsonText"
+              @input="onSchemaJsonInput($event.target.value)"
+              rows="6"
+            ></textarea>
+          </div>
+        </div>
+      </template>
+
       <!-- 子流程节点：显示内部结构 -->
       <template v-if="selectedNodeData.type === 'subflow'">
         <div class="subflow-preview">
@@ -169,7 +223,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useWorkflowStore } from '../stores/workflow.js'
 import ConditionEditor from './ConditionEditor.vue'
 
@@ -244,6 +298,96 @@ function updateHttpConfig(key, value) {
 function updateMethodConfig(key, value) {
   const current = { ...methodConfig.value, [key]: value }
   store.updateEdgeData(selectedEdgeData.value.id, { ruleConfig: JSON.stringify(current) })
+}
+
+// 开始节点参数 Schema 编辑器
+const schemaMode = ref('visual')
+
+const schemaFields = computed(() => {
+  const schema = parseInputSchema(selectedNodeData.value)
+  if (!schema || !schema.properties) return []
+  const required = schema.required || []
+  return Object.entries(schema.properties).map(([name, def]) => ({
+    name,
+    type: def.type || 'string',
+    description: def.description || '',
+    required: required.includes(name)
+  }))
+})
+
+const schemaJsonText = computed(() => {
+  return selectedNodeData.value?.data?.inputSchema || '{\n  "type": "object",\n  "properties": {}\n}'
+})
+
+function parseInputSchema(nodeData) {
+  const raw = nodeData?.data?.inputSchema
+  if (!raw) return null
+  try { return JSON.parse(raw) } catch { return null }
+}
+
+function addSchemaField() {
+  const schema = parseInputSchema(selectedNodeData.value) || { type: 'object', properties: {}, required: [] }
+  if (!schema.properties) schema.properties = {}
+  const newName = `field_${Object.keys(schema.properties).length + 1}`
+  schema.properties[newName] = { type: 'string', description: '' }
+  saveSchema(schema)
+}
+
+function removeSchemaField(idx) {
+  const schema = parseInputSchema(selectedNodeData.value)
+  if (!schema || !schema.properties) return
+  const keys = Object.keys(schema.properties)
+  if (idx < keys.length) {
+    const name = keys[idx]
+    delete schema.properties[name]
+    if (schema.required) {
+      schema.required = schema.required.filter(r => r !== name)
+    }
+    saveSchema(schema)
+  }
+}
+
+function updateSchemaField(idx, key, value) {
+  const schema = parseInputSchema(selectedNodeData.value)
+  if (!schema || !schema.properties) return
+  const keys = Object.keys(schema.properties)
+  if (idx >= keys.length) return
+
+  const oldName = keys[idx]
+  if (key === 'name' && value !== oldName) {
+    schema.properties[value] = schema.properties[oldName]
+    delete schema.properties[oldName]
+    if (schema.required) {
+      schema.required = schema.required.map(r => r === oldName ? value : r)
+    }
+  } else if (key === 'type') {
+    schema.properties[oldName].type = value
+  } else if (key === 'description') {
+    schema.properties[oldName].description = value
+  } else if (key === 'required') {
+    if (!schema.required) schema.required = []
+    if (value && !schema.required.includes(oldName)) {
+      schema.required.push(oldName)
+    } else if (!value) {
+      schema.required = schema.required.filter(r => r !== oldName)
+    }
+  }
+  saveSchema(schema)
+}
+
+function onSchemaJsonInput(text) {
+  try {
+    JSON.parse(text)
+    if (selectedNodeData.value) {
+      store.updateNodeData(selectedNodeData.value.id, { inputSchema: text })
+    }
+  } catch { /* ignore invalid JSON while typing */ }
+}
+
+function saveSchema(schema) {
+  if (selectedNodeData.value) {
+    store.updateNodeData(selectedNodeData.value.id, { inputSchema: JSON.stringify(schema, null, 2) })
+  }
 }
 </script>
 
@@ -342,5 +486,79 @@ function updateMethodConfig(key, value) {
 .empty-sub {
   font-size: 12px !important;
   color: #ddd;
+}
+
+.schema-editor {
+  margin-top: 16px;
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+}
+
+.schema-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.schema-header label {
+  font-size: 12px;
+  color: #888;
+}
+
+.schema-mode-toggle {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-sm {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.schema-field-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+.schema-field-row input {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.schema-field-row select {
+  width: 80px;
+  padding: 5px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.required-check {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.required-check input[type="checkbox"] {
+  width: auto;
+}
+
+.schema-json textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-family: 'Consolas', monospace;
+  font-size: 12px;
+  resize: vertical;
 }
 </style>
