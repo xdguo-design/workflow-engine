@@ -58,13 +58,26 @@
         />
         <span v-if="store.hasUnsavedChanges()" class="unsaved-dot" title="有未保存的修改">●</span>
         <div class="top-bar-spacer"></div>
+        <div class="view-toggle">
+          <button :class="['btn', 'btn-sm', viewMode === 'graph' ? 'primary' : '']" @click="viewMode = 'graph'">图形</button>
+          <button :class="['btn', 'btn-sm', viewMode === 'code' ? 'primary' : '']" @click="viewMode = 'code'">代码</button>
+        </div>
         <button class="btn" @click="handleBack">← 返回</button>
         <button class="btn primary" @click="handleSave">保存</button>
         <button class="btn" @click="showMermaid = true">Mermaid 导入</button>
         <button class="btn success" @click="showTestPanel = true">▶ 测试</button>
         <button class="btn danger" @click="handleClearExecution" v-if="store.executionResult">清除执行</button>
       </div>
-      <FlowEditor />
+      <FlowEditor v-if="viewMode === 'graph'" />
+      <div v-if="viewMode === 'code'" class="code-editor-area">
+        <textarea
+          class="code-editor"
+          :value="graphCode"
+          @input="onCodeInput($event.target.value)"
+          spellcheck="false"
+        ></textarea>
+        <div v-if="codeError" class="code-error">{{ codeError }}</div>
+      </div>
     </div>
     <PropertyPanel />
     <ExecutionPanel />
@@ -174,6 +187,8 @@ const formInputs = ref({})
 const editingName = ref(false)
 const tempName = ref('')
 const nameInput = ref(null)
+const viewMode = ref('graph')
+const codeError = ref('')
 
 const startNodeSchema = computed(() => {
   const startNode = store.nodes.find(n => n.type === 'start')
@@ -309,6 +324,31 @@ function handleClearExecution() {
 
 function onPlayerStepChange(stepIndex) {
   store.playbackStep = stepIndex
+}
+
+// ========== 图形/代码切换 ==========
+const graphCode = computed(() => {
+  return JSON.stringify({ nodes: store.nodes, edges: store.edges }, null, 2)
+})
+
+let codeSyncTimer = null
+
+function onCodeInput(text) {
+  clearTimeout(codeSyncTimer)
+  codeSyncTimer = setTimeout(() => {
+    try {
+      const parsed = JSON.parse(text)
+      if (parsed.nodes && Array.isArray(parsed.nodes)) {
+        store.nodes = parsed.nodes
+      }
+      if (parsed.edges && Array.isArray(parsed.edges)) {
+        store.edges = parsed.edges
+      }
+      codeError.value = ''
+    } catch (e) {
+      codeError.value = 'JSON 格式错误: ' + e.message
+    }
+  }, 400)
 }
 
 async function handleQuickExecute(id) {

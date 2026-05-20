@@ -966,3 +966,57 @@ html, body, #app {
 .required-check input[type="checkbox"] {
   width: auto;
 }
+
+/* ========== 图形/代码切换 ========== */
+.view-toggle {
+  display: flex;
+  gap: 2px;
+  background: #f0f0f0;
+  border-radius: 4px;
+  padding: 2px;
+}
+
+.view-toggle .btn-sm {
+  border: none;
+  background: transparent;
+  border-radius: 3px;
+}
+
+.view-toggle .btn-sm.primary {
+  background: #1976d2;
+  color: white;
+}
+
+.code-editor-area {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1e1e2e;
+}
+
+.code-editor {
+  flex: 1;
+  width: 100%;
+  padding: 16px;
+  background: #1e1e2e;
+  color: #cdd6f4;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.code-error {
+  padding: 8px 16px;
+  background: #f44336;
+  color: white;
+  font-size: 12px;
+  font-family: 'Consolas', monospace;
+}
