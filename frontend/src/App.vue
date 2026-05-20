@@ -63,6 +63,7 @@
           <button :class="['btn', 'btn-sm', viewMode === 'code' ? 'primary' : '']" @click="viewMode = 'code'">代码</button>
         </div>
         <button class="btn" @click="handleBack">← 返回</button>
+        <button class="btn" @click="handleNewFromEditor">+ 新建</button>
         <button class="btn primary" @click="handleSave">保存</button>
         <button class="btn" @click="showMermaid = true">Mermaid 导入</button>
         <button class="btn success" @click="showTestPanel = true">▶ 测试</button>
@@ -303,6 +304,17 @@ function handleBack() {
   store.selectedEdge = null
   store.clearExecutionResult()
   store.fetchWorkflows(searchKeyword.value)
+}
+
+async function handleNewFromEditor() {
+  if (store.hasUnsavedChanges() && !confirm('当前流程有未保存的修改，确定要新建吗？修改将丢失。')) return
+  const name = prompt('请输入新流程名称：', '新流程')
+  if (!name) return
+  store.selectedNode = null
+  store.selectedEdge = null
+  store.clearExecutionResult()
+  await store.createWorkflow(name)
+  await store.fetchWorkflows(searchKeyword.value)
 }
 
 async function handleSave() { await store.saveWorkflow(); alert('保存成功') }
