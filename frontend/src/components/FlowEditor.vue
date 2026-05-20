@@ -37,6 +37,60 @@
       :node="subflowViewerNode"
       @close="subflowViewerVisible = false"
     />
+
+    <!-- 开始节点参数格式编辑器 -->
+    <div v-if="schemaModalVisible" class="schema-modal-overlay" @click.self="schemaModalVisible = false">
+      <div class="schema-modal">
+        <div class="schema-modal-header">
+          <h3>参数格式定义</h3>
+          <button class="btn" @click="schemaModalVisible = false">关闭</button>
+        </div>
+        <div class="schema-modal-body">
+          <div class="schema-mode-toggle">
+            <button :class="['btn', 'btn-sm', schemaMode === 'visual' ? 'primary' : '']" @click="schemaMode = 'visual'">可视化</button>
+            <button :class="['btn', 'btn-sm', schemaMode === 'json' ? 'primary' : '']" @click="schemaMode = 'json'">JSON</button>
+          </div>
+
+          <!-- 可视化模式 -->
+          <div v-if="schemaMode === 'visual'" class="schema-visual" style="margin-top:12px;">
+            <div v-for="(prop, idx) in schemaFields" :key="idx" class="schema-field-row">
+              <input
+                :value="prop.name"
+                placeholder="字段名"
+                @input="updateSchemaField(idx, 'name', $event.target.value)"
+              />
+              <select :value="prop.type" @change="updateSchemaField(idx, 'type', $event.target.value)">
+                <option value="string">string</option>
+                <option value="integer">integer</option>
+                <option value="number">number</option>
+                <option value="boolean">boolean</option>
+              </select>
+              <input
+                :value="prop.description"
+                placeholder="描述"
+                @input="updateSchemaField(idx, 'description', $event.target.value)"
+              />
+              <label class="required-check">
+                <input type="checkbox" :checked="prop.required" @change="updateSchemaField(idx, 'required', $event.target.checked)" />
+                必填
+              </label>
+              <button class="remove-condition" @click="removeSchemaField(idx)">×</button>
+            </div>
+            <button class="add-condition-btn" @click="addSchemaField" style="margin-top:8px;">+ 添加字段</button>
+          </div>
+
+          <!-- JSON 模式 -->
+          <div v-if="schemaMode === 'json'" style="margin-top:12px;">
+            <textarea
+              :value="schemaJsonText"
+              @input="onSchemaJsonInput($event.target.value)"
+              rows="10"
+              style="width:100%;font-family:'Consolas',monospace;font-size:12px;padding:10px;border:1px solid #ddd;border-radius:6px;resize:vertical;"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -69,6 +123,9 @@ const nodeTypes = {
 // 子流程查看器
 const subflowViewerVisible = ref(false)
 const subflowViewerNode = ref(null)
+const schemaModalVisible = ref(false)
+const schemaEditingNodeId = ref(null)
+const schemaMode = ref('visual')
 
 // 是否有执行结果（用于高亮）
 const hasExecutionResult = computed(() => store.executedNodeIds.length > 0)
@@ -201,6 +258,10 @@ function onNodeDoubleClick(event) {
   if (event.node.type === 'subflow') {
     subflowViewerNode.value = event.node
     subflowViewerVisible.value = true
+  } else if (event.node.type === 'start') {
+    schemaEditingNodeId.value = event.node.id
+    schemaModalVisible.value = true
+    schemaMode.value = 'visual'
   }
 }
 
@@ -265,5 +326,83 @@ function onKeyDown(event) {
       store.removeEdge(store.selectedEdge)
     }
   }
+}
+
+// ========== 开始节点参数格式编辑 ==========
+
+const schemaEditingNode = computed(() => {
+  if (!schemaEditingNodeId.value) return null
+  return store.nodes.find(n => n.id === schemaEditingNodeId.value)
+})
+
+const schemaFields = computed(() => {
+  const schema = parseSchema(schemaEditingNode.value)
+  if (!schema?.properties) return []
+  const required = schema.required || []
+  return Object.entries(schema.properties).map(([name, def]) => ({
+    name,
+    type: def.type || 'string',
+    description: def.description || '',
+    required: required.includes(name)
+  }))
+})
+
+const schemaJsonText = computed(() => {
+  return schemaEditingNode.value?.data?.inputSchema || '{\n  "type": "object",\n  "properties": {}\n}'
+})
+
+function parseSchema(node) {
+  const raw = node?.data?.inputSchema
+  if (!raw) return null
+  try { return JSON.parse(raw) } catch { return null }
+}
+
+function addSchemaField() {
+  const schema = parseSchema(schemaEditingNode.value) || { type: 'object', properties: {}, required: [] }
+  if (!schema.properties) schema.properties = {}
+  const newName = `field_${Object.keys(schema.properties).length + 1}`
+  schema.properties[newName] = { type: 'string', description: '' }
+  store.updateNodeData(schemaEditingNodeId.value, { inputSchema: JSON.stringify(schema, null, 2) })
+}
+
+function removeSchemaField(idx) {
+  const schema = parseSchema(schemaEditingNode.value)
+  if (!schema?.properties) return
+  const keys = Object.keys(schema.properties)
+  if (idx < keys.length) {
+    const name = keys[idx]
+    delete schema.properties[name]
+    if (schema.required) schema.required = schema.required.filter(r => r !== name)
+    store.updateNodeData(schemaEditingNodeId.value, { inputSchema: JSON.stringify(schema, null, 2) })
+  }
+}
+
+function updateSchemaField(idx, key, value) {
+  const schema = parseSchema(schemaEditingNode.value)
+  if (!schema?.properties) return
+  const keys = Object.keys(schema.properties)
+  if (idx >= keys.length) return
+  const oldName = keys[idx]
+  if (key === 'name' && value !== oldName) {
+    schema.properties[value] = schema.properties[oldName]
+    delete schema.properties[oldName]
+    if (schema.required) schema.required = schema.required.map(r => r === oldName ? value : r)
+  } else if (key === 'type') {
+    schema.properties[oldName].type = value
+  } else if (key === 'description') {
+    schema.properties[oldName].description = value
+  } else if (key === 'required') {
+    if (!schema.required) schema.required = []
+    if (value && !schema.required.includes(oldName)) schema.required.push(oldName)
+    else if (!value) schema.required = schema.required.filter(r => r !== oldName)
+  }
+  store.updateNodeData(schemaEditingNodeId.value, { inputSchema: JSON.stringify(schema, null, 2) })
+}
+
+function onSchemaJsonInput(text) {
+  try {
+    JSON.parse(text)
+    store.updateNodeData(schemaEditingNodeId.value, { inputSchema: text })
+  } catch { /* ignore while typing */ }
 }
 </script>
