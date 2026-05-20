@@ -23,7 +23,7 @@
         <div
           v-if="getEdgeConditionSummary(edge)"
           class="edge-condition-badge"
-          :class="{ executed: store.wasEdgeExecuted(edge.id) }"
+          :class="{ executed: highlightedEdgeIds.includes(edge.id) }"
           @click.stop="onEdgeClick({ edge })"
         >
           ⚙ {{ getEdgeConditionSummary(edge) }}
@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { VueFlow, useVueFlow, MarkerType } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
@@ -66,6 +66,32 @@ const subflowViewerNode = ref(null)
 // 是否有执行结果（用于高亮）
 const hasExecutionResult = computed(() => store.executedNodeIds.length > 0)
 
+// 步进回放高亮
+const highlightedNodeIds = computed(() => {
+  if (store.playbackStep < 0) return store.executedNodeIds
+  const steps = store.executionSteps
+  if (steps.length === 0) return []
+  return steps.slice(0, store.playbackStep + 1).map(s => s.nodeId)
+})
+
+const highlightedEdgeIds = computed(() => {
+  if (store.playbackStep < 0) return store.executedEdgeIds
+  const steps = store.executionSteps
+  if (steps.length === 0) return []
+  return steps.slice(1, store.playbackStep + 1).map(s => s.edgeId).filter(Boolean)
+})
+
+watch(() => store.playbackStep, () => {
+  const steps = store.executionSteps
+  store.nodes.forEach(node => {
+    const isHighlighted = highlightedNodeIds.value.includes(node.id)
+    const isCurrent = store.playbackStep >= 0 && steps[store.playbackStep]?.nodeId === node.id
+    updateNode(node.id, {
+      classList: isHighlighted ? (isCurrent ? ['executed', 'current-step'] : ['executed']) : (store.executedNodeIds.length > 0 ? ['not-executed'] : [])
+    })
+  })
+})
+
 // 默认边选项
 const defaultEdgeOptions = computed(() => ({
   type: 'smoothstep',
@@ -88,7 +114,7 @@ function getNodeColor(type) {
 
 // 边颜色（根据规则类型和执行状态）
 function getEdgeStyle(edge) {
-  const executed = store.wasEdgeExecuted(edge.id)
+  const executed = highlightedEdgeIds.value.includes(edge.id)
   if (executed) {
     return {
       stroke: '#00bcd4',

@@ -300,6 +300,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const executedNodeIds = ref([])
   const executedEdgeIds = ref([])
   const executionSteps = ref([])
+  const playbackStep = ref(-1)
 
   async function executeWorkflow(context = {}) {
     if (!currentWorkflow.value) return
@@ -375,7 +376,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     workflows, currentWorkflow, nodes, edges,
     selectedNode, selectedEdge, executionResult,
     nodeExecutions, loading,
-    executedNodeIds, executedEdgeIds, executionSteps,
+    executedNodeIds, executedEdgeIds, executionSteps, playbackStep,
     fetchWorkflows, createWorkflow, loadWorkflow,
     saveWorkflow, addNode, addSubflowNode, updateNodeData, removeNode,
     addEdge, updateEdgeData, updateEdgeLabel, removeEdge,

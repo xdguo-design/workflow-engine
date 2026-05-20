@@ -662,6 +662,17 @@ html, body, #app {
   color: #2e7d32;
 }
 
+/* ========== 步进回放动画 ========== */
+.vue-flow__node.current-step {
+  box-shadow: 0 0 16px rgba(0, 188, 212, 0.6) !important;
+  animation: step-pulse 1s ease-in-out infinite;
+}
+
+@keyframes step-pulse {
+  0%, 100% { box-shadow: 0 0 16px rgba(0, 188, 212, 0.6); }
+  50% { box-shadow: 0 0 24px rgba(0, 188, 212, 0.3); }
+}
+
 /* ========== 测试面板 ========== */
 .test-panel-overlay {
   position: fixed;

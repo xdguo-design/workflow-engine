@@ -54,6 +54,7 @@
     </div>
     <PropertyPanel />
     <ExecutionPanel />
+    <ExecutionPlayer @step-change="onPlayerStepChange" />
     <MermaidImporter v-if="showMermaid" @close="showMermaid = false" />
 
     <!-- 测试面板 -->
@@ -114,6 +115,7 @@ import FlowEditor from './components/FlowEditor.vue'
 import PropertyPanel from './components/PropertyPanel.vue'
 import ExecutionPanel from './components/ExecutionPanel.vue'
 import MermaidImporter from './components/MermaidImporter.vue'
+import ExecutionPlayer from './components/ExecutionPlayer.vue'
 
 const store = useWorkflowStore()
 const showMermaid = ref(false)
@@ -206,6 +208,10 @@ async function handleTestExecute() {
 
 function handleClearExecution() {
   store.clearExecutionResult()
+}
+
+function onPlayerStepChange(stepIndex) {
+  store.playbackStep = stepIndex
 }
 
 async function handleQuickExecute(id) {
