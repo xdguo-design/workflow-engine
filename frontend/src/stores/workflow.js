@@ -9,7 +9,7 @@ const workflowTemplates = [
     name: '简单分支',
     description: '最基础的判断流程：条件为是则执行任务A，否则执行任务B',
     nodes: [
-      { id: 'node_1', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始', description: '' } },
+      { id: 'node_1', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始', description: '', inputSchema: '{\n  "type": "object",\n  "properties": {\n    "result": { "type": "string", "description": "判断结果" }\n  },\n  "required": ["result"]\n}' } },
       { id: 'node_2', type: 'condition', position: { x: 250, y: 120 }, data: { label: '条件判断', description: '是/否分支' } },
       { id: 'node_3', type: 'task', position: { x: 100, y: 260 }, data: { label: '任务A', description: '条件为是时执行' } },
       { id: 'node_4', type: 'task', position: { x: 400, y: 260 }, data: { label: '任务B', description: '条件为否时执行' } },
@@ -28,7 +28,7 @@ const workflowTemplates = [
     name: '评分模型',
     description: '根据分数判断等级：优秀(≥80)、合格(≥60)、不合格(<60)',
     nodes: [
-      { id: 'node_1', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始', description: '' } },
+      { id: 'node_1', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始', description: '', inputSchema: '{\n  "type": "object",\n  "properties": {\n    "score": { "type": "integer", "description": "考试分数" }\n  },\n  "required": ["score"]\n}' } },
       { id: 'node_2', type: 'condition', position: { x: 250, y: 120 }, data: { label: '分数≥80?', description: '判断是否优秀' } },
       { id: 'node_3', type: 'condition', position: { x: 100, y: 260 }, data: { label: '分数≥60?', description: '判断是否合格' } },
       { id: 'node_4', type: 'task', position: { x: 0, y: 400 }, data: { label: '优秀', description: '分数≥80' } },
@@ -52,7 +52,7 @@ const workflowTemplates = [
     name: '审批流程',
     description: '审批流程：通过则执行，拒绝则驳回',
     nodes: [
-      { id: 'node_1', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始', description: '' } },
+      { id: 'node_1', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始', description: '', inputSchema: '{\n  "type": "object",\n  "properties": {\n    "approved": { "type": "boolean", "description": "是否通过" }\n  },\n  "required": ["approved"]\n}' } },
       { id: 'node_2', type: 'task', position: { x: 250, y: 120 }, data: { label: '提交申请', description: '填写申请信息' } },
       { id: 'node_3', type: 'condition', position: { x: 250, y: 260 }, data: { label: '审批通过?', description: '审批人审核' } },
       { id: 'node_4', type: 'task', position: { x: 100, y: 400 }, data: { label: '执行', description: '审批通过，执行后续操作' } },

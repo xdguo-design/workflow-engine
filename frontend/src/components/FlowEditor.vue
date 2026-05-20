@@ -100,12 +100,11 @@ watch(() => store.playbackStep, () => {
 })
 
 // 默认边选项
-const defaultEdgeOptions = computed(() => ({
+const defaultEdgeOptions = {
   type: 'smoothstep',
   animated: false,
-  markerEnd: MarkerType.ArrowClosed,
-  style: { stroke: '#aaa', strokeWidth: 2 }
-}))
+  markerEnd: MarkerType.ArrowClosed
+}
 
 // 节点颜色映射
 function getNodeColor(type) {
@@ -164,6 +163,34 @@ function getEdgeColorClass(edge) {
 
   return 'edge-normal'
 }
+
+// 实时更新边的样式和 class
+watch(
+  () => [store.edges, store.executedNodeIds, store.executedEdgeIds, store.playbackStep, store.executionSteps],
+  () => {
+    store.edges.forEach(edge => {
+      const executed = highlightedEdgeIds.value.includes(edge.id)
+      let style, cls
+
+      if (executed) {
+        style = { stroke: '#00bcd4', strokeWidth: 3 }
+        cls = 'executed'
+      } else {
+        const colorClass = getEdgeColorClass(edge)
+        const colorMap = {
+          'edge-yes': '#43a047',
+          'edge-no': '#e53935',
+          'edge-normal': '#9e9e9e'
+        }
+        style = { stroke: colorMap[colorClass] || '#9e9e9e', strokeWidth: 2 }
+        cls = colorClass
+      }
+
+      updateEdge(edge.id, { style, class: cls })
+    })
+  },
+  { deep: true, immediate: true }
+)
 
 function onNodeClick(event) {
   store.selectedNode = event.node.id
