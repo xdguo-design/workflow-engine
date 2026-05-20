@@ -299,6 +299,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   // 执行路径（高亮用）
   const executedNodeIds = ref([])
   const executedEdgeIds = ref([])
+  const executionSteps = ref([])
 
   async function executeWorkflow(context = {}) {
     if (!currentWorkflow.value) return
@@ -307,6 +308,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     // 保存执行路径
     executedNodeIds.value = res.data.executedNodeIds || []
     executedEdgeIds.value = res.data.executedEdgeIds || []
+    executionSteps.value = res.data.steps || []
     if (res.data.id) {
       const nodesRes = await api.getNodeExecutions(res.data.id)
       nodeExecutions.value = nodesRes.data
@@ -319,6 +321,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     nodeExecutions.value = []
     executedNodeIds.value = []
     executedEdgeIds.value = []
+    executionSteps.value = []
   }
 
   function wasNodeExecuted(nodeId) {
@@ -372,7 +375,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     workflows, currentWorkflow, nodes, edges,
     selectedNode, selectedEdge, executionResult,
     nodeExecutions, loading,
-    executedNodeIds, executedEdgeIds,
+    executedNodeIds, executedEdgeIds, executionSteps,
     fetchWorkflows, createWorkflow, loadWorkflow,
     saveWorkflow, addNode, addSubflowNode, updateNodeData, removeNode,
     addEdge, updateEdgeData, updateEdgeLabel, removeEdge,
