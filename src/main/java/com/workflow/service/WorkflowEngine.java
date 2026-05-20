@@ -60,6 +60,8 @@ public class WorkflowEngine {
         Map<String, Object> executionContext = context != null ? new HashMap<>(context) : new HashMap<>();
         List<String> executedEdgeIds = new ArrayList<>();
         List<String> executedNodeIds = new ArrayList<>();
+        List<ExecutionStepResponse> steps = new ArrayList<>();
+        int stepIndex = 0;
 
         try {
             NodeDefinition startNode = nodes.stream()
@@ -80,18 +82,30 @@ public class WorkflowEngine {
                 nodeExecution.setInputData(toJsonSafe(executionContext));
                 executedNodeIds.add(currentNode.getNodeId());
 
+                ExecutionStepResponse step = new ExecutionStepResponse();
+                step.setStepIndex(stepIndex);
+                step.setNodeId(currentNode.getNodeId());
+                step.setNodeName(currentNode.getName());
+                step.setNodeType(currentNode.getNodeType());
+                step.setInputContext(toJsonSafe(executionContext));
+                step.setTimestamp(LocalDateTime.now());
+
                 // END 节点：结束流程
                 if ("END".equals(currentNode.getNodeType())) {
                     nodeExecution.setStatus("COMPLETED");
                     nodeExecution.setEndTime(LocalDateTime.now());
                     nodeExecution.setOutputData(toJsonSafe(executionContext));
                     nodeExecutionRepo.save(nodeExecution);
+                    step.setOutputContext(toJsonSafe(executionContext));
+                    steps.add(step);
+                    stepIndex++;
                     break;
                 }
 
                 // TASK 节点：执行任务
                 if ("TASK".equals(currentNode.getNodeType())) {
                     processTaskNode(currentNode, executionContext);
+                    step.setOutputContext(toJsonSafe(executionContext));
                 }
 
                 nodeExecution.setStatus("COMPLETED");
@@ -111,15 +125,24 @@ public class WorkflowEngine {
                 EdgeDefinition chosenEdge;
                 if ("CONDITION".equals(currentNode.getNodeType())) {
                     chosenEdge = evaluateConditionBranch(outEdges, executionContext, executedEdgeIds, edgeKeyToId);
+                    if (chosenEdge != null) {
+                        step.setRuleMatched(getRuleDescription(chosenEdge));
+                    }
                 } else {
                     // 非条件节点：走第一条出边
                     chosenEdge = outEdges.get(0);
                 }
 
                 if (chosenEdge != null) {
+                    step.setEdgeId(chosenEdge.getEdgeId());
+                    step.setOutputContext(toJsonSafe(executionContext));
+                    steps.add(step);
+                    stepIndex++;
                     executedEdgeIds.add(chosenEdge.getEdgeId());
                     currentNode = nodeMap.get(chosenEdge.getTargetNodeId());
                 } else {
+                    step.setOutputContext(toJsonSafe(executionContext));
+                    steps.add(step);
                     break;
                 }
             }
@@ -137,13 +160,13 @@ public class WorkflowEngine {
             execution = executionRepo.save(execution);
         }
 
-        return toExecutionResponse(execution, executedNodeIds, executedEdgeIds);
+        return toExecutionResponse(execution, executedNodeIds, executedEdgeIds, steps);
     }
 
     public ExecutionResponse getExecution(Long executionId) {
         WorkflowExecution execution = executionRepo.findById(executionId)
                 .orElseThrow(() -> new RuntimeException("Execution not found: " + executionId));
-        return toExecutionResponse(execution, null, null);
+        return toExecutionResponse(execution, null, null, null);
     }
 
     public List<NodeExecutionResponse> getNodeExecutions(Long executionId) {
@@ -162,7 +185,7 @@ public class WorkflowEngine {
             execution.setEndTime(LocalDateTime.now());
             execution = executionRepo.save(execution);
         }
-        return toExecutionResponse(execution, null, null);
+        return toExecutionResponse(execution, null, null, null);
     }
 
     /**
@@ -430,7 +453,7 @@ public class WorkflowEngine {
         }
     }
 
-    private ExecutionResponse toExecutionResponse(WorkflowExecution e, List<String> executedNodeIds, List<String> executedEdgeIds) {
+    private ExecutionResponse toExecutionResponse(WorkflowExecution e, List<String> executedNodeIds, List<String> executedEdgeIds, List<ExecutionStepResponse> steps) {
         ExecutionResponse resp = new ExecutionResponse();
         resp.setId(e.getId());
         resp.setWorkflowId(e.getWorkflowId());
@@ -441,6 +464,7 @@ public class WorkflowEngine {
         resp.setEndTime(e.getEndTime());
         if (executedNodeIds != null) resp.setExecutedNodeIds(executedNodeIds);
         if (executedEdgeIds != null) resp.setExecutedEdgeIds(executedEdgeIds);
+        if (steps != null) resp.setSteps(steps);
         return resp;
     }
 
@@ -457,5 +481,22 @@ public class WorkflowEngine {
         resp.setStartTime(ne.getStartTime());
         resp.setEndTime(ne.getEndTime());
         return resp;
+    }
+
+    private String getRuleDescription(EdgeDefinition edge) {
+        if (edge.getLabel() != null && !edge.getLabel().isBlank()) return edge.getLabel();
+        String rt = edge.getRuleType();
+        if (rt == null) rt = "EXPRESSION";
+        return switch (rt) {
+            case "REGEX" -> {
+                try {
+                    Map<String, Object> cfg = objectMapper.readValue(edge.getRuleConfig(), new TypeReference<>() {});
+                    yield cfg.get("field") + " ~= /" + cfg.get("pattern") + "/";
+                } catch (Exception e) { yield "regex match"; }
+            }
+            case "HTTP" -> "HTTP: " + edge.getRuleConfig();
+            case "METHOD" -> "METHOD: " + edge.getRuleConfig();
+            default -> edge.getRuleConfig() != null ? edge.getRuleConfig() : "default";
+        };
     }
 }

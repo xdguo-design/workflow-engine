@@ -15,4 +15,5 @@ public class ExecutionResponse {
     private LocalDateTime endTime;
     private List<String> executedNodeIds;
     private List<String> executedEdgeIds;
+    private List<ExecutionStepResponse> steps;
 }
