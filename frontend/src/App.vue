@@ -66,8 +66,39 @@
         </div>
         <div class="test-panel-body">
           <div class="form-group">
-            <label>入参（JSON 格式）</label>
-            <textarea v-model="testInputJson" placeholder='{"score": 85, "status": "active"}'></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label>入参</label>
+              <div v-if="startNodeSchema" class="input-mode-toggle">
+                <button :class="['btn', 'btn-sm', testInputMode === 'form' ? 'primary' : '']" @click="testInputMode = 'form'">表单</button>
+                <button :class="['btn', 'btn-sm', testInputMode === 'json' ? 'primary' : '']" @click="testInputMode = 'json'">JSON</button>
+              </div>
+            </div>
+            <div v-if="testInputMode === 'form' && startNodeSchema" class="test-form-inputs">
+              <div v-for="(prop, name) in startNodeSchema.properties" :key="name" class="test-form-field">
+                <label>{{ name }} <span v-if="startNodeSchema.required?.includes(name)" style="color:#e53935;">*</span></label>
+                <input
+                  v-if="prop.type === 'boolean'"
+                  type="checkbox"
+                  :checked="formInputs[name] || false"
+                  @change="updateFormInput(name, $event.target.checked)"
+                />
+                <input
+                  v-else-if="prop.type === 'integer' || prop.type === 'number'"
+                  type="number"
+                  :value="formInputs[name]"
+                  :placeholder="prop.description || name"
+                  @input="updateFormInput(name, prop.type === 'integer' ? parseInt($event.target.value) : parseFloat($event.target.value))"
+                />
+                <input
+                  v-else
+                  type="text"
+                  :value="formInputs[name]"
+                  :placeholder="prop.description || name"
+                  @input="updateFormInput(name, $event.target.value)"
+                />
+              </div>
+            </div>
+            <textarea v-else v-model="testInputJson" placeholder='{"score": 85, "status": "active"}'></textarea>
           </div>
           <button class="btn success" @click="handleTestExecute" :disabled="testExecuting" style="width:100%;">
             {{ testExecuting ? '执行中...' : '执行' }}
@@ -107,7 +138,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useWorkflowStore } from './stores/workflow.js'
 import api from './api/index.js'
 import NodePanel from './components/NodePanel.vue'
@@ -124,6 +155,36 @@ const showTestPanel = ref(false)
 const searchKeyword = ref('')
 const testInputJson = ref('{\n  "score": 85,\n  "status": "active"\n}')
 const testExecuting = ref(false)
+const testInputMode = ref('form')
+const formInputs = ref({})
+
+const startNodeSchema = computed(() => {
+  const startNode = store.nodes.find(n => n.type === 'start')
+  if (!startNode?.data?.inputSchema) return null
+  try { return JSON.parse(startNode.data.inputSchema) } catch { return null }
+})
+
+function updateFormInput(name, value) {
+  formInputs.value = { ...formInputs.value, [name]: value }
+}
+
+watch(formInputs, (inputs) => {
+  testInputJson.value = JSON.stringify(inputs, null, 2)
+}, { deep: true })
+
+watch(startNodeSchema, (schema) => {
+  if (schema?.properties) {
+    const inputs = {}
+    for (const [name, def] of Object.entries(schema.properties)) {
+      if (def.type === 'boolean') inputs[name] = false
+      else if (def.type === 'integer') inputs[name] = 0
+      else if (def.type === 'number') inputs[name] = 0
+      else inputs[name] = ''
+    }
+    formInputs.value = inputs
+    testInputMode.value = 'form'
+  }
+}, { immediate: true })
 let searchTimer = null
 
 document.addEventListener('click', (e) => {
