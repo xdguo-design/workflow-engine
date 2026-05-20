@@ -233,20 +233,21 @@ public class WorkflowEngine {
      * EXPRESSION 规则：兼容原有的 conditionGroup，也支持简单的 ruleConfig 表达式
      */
     private boolean evaluateExpressionRule(String ruleConfig, String conditionGroup, Map<String, Object> context) {
-        // 优先使用新的 ruleConfig（简单表达式格式：field operator value）
         if (ruleConfig != null && !ruleConfig.isBlank()) {
             return evaluateSimpleExpression(ruleConfig, context);
         }
-        // 兼容旧的 conditionGroup
         if (conditionGroup != null && !conditionGroup.isEmpty()) {
             try {
                 ConditionGroupDto group = objectMapper.readValue(conditionGroup, ConditionGroupDto.class);
+                if (group.getConditions() == null || group.getConditions().isEmpty()) {
+                    return false;
+                }
                 return evaluateConditionGroup(group, context);
             } catch (JsonProcessingException e) {
                 throw new RuntimeException("Invalid condition group", e);
             }
         }
-        return true;
+        return false;
     }
 
     /**
@@ -467,7 +468,7 @@ public class WorkflowEngine {
 
     boolean evaluateConditionGroup(ConditionGroupDto group, Map<String, Object> context) {
         if (group.getConditions() == null || group.getConditions().isEmpty()) {
-            return true;
+            return false;
         }
         for (ConditionDto condition : group.getConditions()) {
             Object fieldValue = context.get(condition.getField());
