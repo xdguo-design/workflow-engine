@@ -106,6 +106,111 @@
         </div>
       </template>
 
+      <!-- 任务节点：执行类型配置 -->
+      <template v-if="selectedNodeData.type === 'task'">
+        <div class="task-execution-config">
+          <div class="form-group">
+            <label>执行类型</label>
+            <select
+              :value="taskExecutionType"
+              @change="updateTaskExecutionType($event.target.value)"
+            >
+              <option value="">默认（输出配置）</option>
+              <option value="BEAN">Bean 方法调用</option>
+              <option value="REST">REST 接口调用</option>
+              <option value="MQ">MQ 消息发送</option>
+            </select>
+          </div>
+
+          <!-- BEAN 配置 -->
+          <template v-if="taskExecutionType === 'BEAN'">
+            <div class="form-group">
+              <label>Bean 名称</label>
+              <input
+                type="text"
+                :value="taskConfig.beanName || ''"
+                placeholder="如: myService"
+                @input="updateTaskConfig('beanName', $event.target.value)"
+              />
+            </div>
+            <div class="form-group">
+              <label>方法名</label>
+              <input
+                type="text"
+                :value="taskConfig.methodName || ''"
+                placeholder="如: processData"
+                @input="updateTaskConfig('methodName', $event.target.value)"
+              />
+            </div>
+          </template>
+
+          <!-- REST 配置 -->
+          <template v-if="taskExecutionType === 'REST'">
+            <div class="form-group">
+              <label>URL</label>
+              <input
+                type="text"
+                :value="taskConfig.url || ''"
+                placeholder="http://api.example.com/process"
+                @input="updateTaskConfig('url', $event.target.value)"
+              />
+            </div>
+            <div class="form-group">
+              <label>HTTP 方法</label>
+              <select
+                :value="taskConfig.method || 'POST'"
+                @change="updateTaskConfig('method', $event.target.value)"
+              >
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>请求体模板 (JSON)</label>
+              <textarea
+                :value="taskConfig.bodyTemplate || ''"
+                placeholder='{"data": "${context.input}"}'
+                @input="updateTaskConfig('bodyTemplate', $event.target.value)"
+                rows="3"
+              ></textarea>
+            </div>
+          </template>
+
+          <!-- MQ 配置 -->
+          <template v-if="taskExecutionType === 'MQ'">
+            <div class="form-group">
+              <label>队列名称</label>
+              <input
+                type="text"
+                :value="taskConfig.queue || ''"
+                placeholder="my.queue"
+                @input="updateTaskConfig('queue', $event.target.value)"
+              />
+            </div>
+            <div class="form-group">
+              <label>交换机</label>
+              <input
+                type="text"
+                :value="taskConfig.exchange || ''"
+                placeholder="my.exchange (可选)"
+                @input="updateTaskConfig('exchange', $event.target.value)"
+              />
+            </div>
+            <div class="form-group">
+              <label>路由键</label>
+              <input
+                type="text"
+                :value="taskConfig.routingKey || ''"
+                placeholder="my.key (使用交换机时必填)"
+                @input="updateTaskConfig('routingKey', $event.target.value)"
+              />
+            </div>
+          </template>
+        </div>
+      </template>
+
       <!-- 子流程节点：显示内部结构 -->
       <template v-if="selectedNodeData.type === 'subflow'">
         <div class="subflow-preview">
@@ -455,6 +560,40 @@ function updateEndNodeFieldPath(value) {
   config.returnConfig.fieldPath = value
   store.updateNodeData(selectedNodeData.value.id, { config: JSON.stringify(config, null, 2) })
 }
+
+// 任务节点配置
+const taskExecutionType = computed(() => {
+  if (!selectedNodeData.value || selectedNodeData.value.type !== 'task') return ''
+  const config = parseNodeConfig(selectedNodeData.value)
+  return config?.executionType || ''
+})
+
+const taskConfig = computed(() => {
+  if (!selectedNodeData.value || selectedNodeData.value.type !== 'task') return {}
+  const config = parseNodeConfig(selectedNodeData.value)
+  return config?.executionConfig || {}
+})
+
+function updateTaskExecutionType(value) {
+  if (!selectedNodeData.value) return
+  const config = parseNodeConfig(selectedNodeData.value) || {}
+  config.executionType = value || null
+  if (value) {
+    config.executionConfig = config.executionConfig || {}
+  } else {
+    config.executionConfig = null
+  }
+  store.updateNodeData(selectedNodeData.value.id, { config: JSON.stringify(config, null, 2) })
+}
+
+function updateTaskConfig(key, value) {
+  if (!selectedNodeData.value) return
+  const config = parseNodeConfig(selectedNodeData.value) || {}
+  config.executionType = config.executionType || 'BEAN'
+  config.executionConfig = config.executionConfig || {}
+  config.executionConfig[key] = value
+  store.updateNodeData(selectedNodeData.value.id, { config: JSON.stringify(config, null, 2) })
+}
 </script>
 
 <style scoped>
@@ -639,5 +778,17 @@ function updateEndNodeFieldPath(value) {
   font-size: 11px;
   color: #999;
   margin-top: 4px;
+}
+
+.task-execution-config {
+  margin-top: 16px;
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+}
+
+.task-execution-config textarea {
+  min-height: 80px;
+  font-family: 'Consolas', monospace;
+  font-size: 12px;
 }
 </style>
