@@ -80,88 +80,90 @@
         <div v-if="codeError" class="code-error">{{ codeError }}</div>
       </div>
     </div>
-    <PropertyPanel />
-    <ExecutionPanel />
-    <ExecutionPlayer @step-change="onPlayerStepChange" />
-    <MermaidImporter v-if="showMermaid" @close="showMermaid = false" />
 
-    <!-- 测试面板 -->
-    <div v-if="showTestPanel" class="test-panel-overlay" @click.self="showTestPanel = false">
-      <div class="test-panel">
-        <div class="test-panel-header">
-          <h3>▶ 测试执行</h3>
-          <button class="btn" @click="showTestPanel = false">关闭</button>
+    <!-- 右侧面板：属性编辑 或 测试执行 -->
+    <PropertyPanel v-if="!showTestPanel" />
+    <div v-else class="test-right-panel">
+      <div class="panel-header">
+        <span>▶ 测试执行</span>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-sm danger" @click="handleClearExecution" v-if="store.executionResult">清除</button>
+          <button class="btn btn-sm" @click="showTestPanel = false">关闭</button>
         </div>
-        <div class="test-panel-body">
-          <div class="form-group">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <label>入参</label>
-              <div v-if="startNodeSchema" class="input-mode-toggle">
-                <button :class="['btn', 'btn-sm', testInputMode === 'form' ? 'primary' : '']" @click="testInputMode = 'form'">表单</button>
-                <button :class="['btn', 'btn-sm', testInputMode === 'json' ? 'primary' : '']" @click="testInputMode = 'json'">JSON</button>
-              </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label>入参</label>
+            <div v-if="startNodeSchema" class="input-mode-toggle">
+              <button :class="['btn', 'btn-sm', testInputMode === 'form' ? 'primary' : '']" @click="testInputMode = 'form'">表单</button>
+              <button :class="['btn', 'btn-sm', testInputMode === 'json' ? 'primary' : '']" @click="testInputMode = 'json'">JSON</button>
             </div>
-            <div v-if="testInputMode === 'form' && startNodeSchema" class="test-form-inputs">
-              <div v-for="(prop, name) in startNodeSchema.properties" :key="name" class="test-form-field">
-                <label>{{ name }} <span v-if="startNodeSchema.required?.includes(name)" style="color:#e53935;">*</span></label>
-                <input
-                  v-if="prop.type === 'boolean'"
-                  type="checkbox"
-                  :checked="formInputs[name] || false"
-                  @change="updateFormInput(name, $event.target.checked)"
-                />
-                <input
-                  v-else-if="prop.type === 'integer' || prop.type === 'number'"
-                  type="number"
-                  :value="formInputs[name]"
-                  :placeholder="prop.description || name"
-                  @input="updateFormInput(name, prop.type === 'integer' ? parseInt($event.target.value) : parseFloat($event.target.value))"
-                />
-                <input
-                  v-else
-                  type="text"
-                  :value="formInputs[name]"
-                  :placeholder="prop.description || name"
-                  @input="updateFormInput(name, $event.target.value)"
-                />
-              </div>
-            </div>
-            <textarea v-else v-model="testInputJson" placeholder='{"score": 85, "status": "active"}'></textarea>
           </div>
-          <button class="btn success" @click="handleTestExecute" :disabled="testExecuting" style="width:100%;">
-            {{ testExecuting ? '执行中...' : '执行' }}
-          </button>
-
-          <!-- 执行结果 -->
-          <div v-if="store.executionResult" class="test-result">
-            <div class="test-result-header">
-              <span>
-                状态: <strong :style="{ color: resultColor }">{{ store.executionResult.status }}</strong>
-              </span>
-              <span style="font-size:12px;color:#888;">{{ store.nodeExecutions.length }} 个节点已执行</span>
+          <div v-if="testInputMode === 'form' && startNodeSchema" class="test-form-inputs">
+            <div v-for="(prop, name) in startNodeSchema.properties" :key="name" class="test-form-field">
+              <label>{{ name }} <span v-if="startNodeSchema.required?.includes(name)" style="color:#e53935;">*</span></label>
+              <input v-if="prop.type === 'boolean'" type="checkbox" :checked="formInputs[name] || false" @change="updateFormInput(name, $event.target.checked)" />
+              <input v-else-if="prop.type === 'integer' || prop.type === 'number'" type="number" :value="formInputs[name]" :placeholder="prop.description || name" @input="updateFormInput(name, prop.type === 'integer' ? parseInt($event.target.value) : parseFloat($event.target.value))" />
+              <input v-else type="text" :value="formInputs[name]" :placeholder="prop.description || name" @input="updateFormInput(name, $event.target.value)" />
             </div>
-            <div class="test-result-body">
-              <!-- 执行路径 -->
-              <div v-for="(ne, idx) in store.nodeExecutions" :key="ne.id" class="exec-path-item">
-                <span class="exec-path-node">{{ ne.nodeName || ne.nodeId }}</span>
-                <span class="exec-path-arrow">→</span>
-                <span style="color:#888;font-size:11px;">{{ ne.nodeType }}</span>
-                <span :class="['exec-status', ne.status]" style="margin-left:auto;"></span>
+          </div>
+          <JsonEditor
+            v-else
+            v-model="testInputJson"
+            :schema="startNodeSchema"
+            :style="{ height: '150px' }"
+          />
+        </div>
+        <button class="btn success" @click="handleTestExecute" :disabled="testExecuting" style="width:100%;">
+          {{ testExecuting ? '执行中...' : '执行' }}
+        </button>
+
+        <!-- 执行结果 -->
+        <div v-if="store.executionResult" class="test-result">
+          <div class="test-result-header">
+            <span>状态: <strong :style="{ color: resultColor }">{{ store.executionResult.status }}</strong></span>
+            <span style="font-size:12px;color:#888;">{{ store.nodeExecutions.length }} 个节点已执行</span>
+          </div>
+          <div class="test-result-body">
+            <div v-for="ne in store.nodeExecutions" :key="ne.id">
+              <div class="exec-node-item" @click="toggleNodeDetail(ne.id)" style="cursor:pointer;">
+                <span class="exec-status" :class="ne.status"></span>
+                <div class="exec-node-info">
+                  <span class="exec-node-name">{{ ne.nodeName || ne.nodeId }}</span>
+                  <span class="exec-node-type">{{ ne.nodeType }}</span>
+                </div>
+                <span style="font-size:10px;color:#999;">{{ expandedNodes.has(ne.id) ? '▼' : '▶' }}</span>
               </div>
-              <!-- 最终上下文 -->
-              <div v-if="store.executionResult.context" style="margin-top:12px;">
-                <div style="font-size:12px;color:#888;margin-bottom:4px;">最终上下文：</div>
-                <pre>{{ formatJson(store.executionResult.context) }}</pre>
+              <div v-if="expandedNodes.has(ne.id)" class="node-detail-inline">
+                <div class="detail-section">
+                  <label>输入</label>
+                  <pre>{{ formatJson(ne.inputData) }}</pre>
+                </div>
+                <div class="detail-section">
+                  <label>输出</label>
+                  <pre>{{ formatJson(ne.outputData) }}</pre>
+                </div>
+                <div class="detail-section" v-if="ne.status === 'FAILED'">
+                  <label>错误</label>
+                  <pre style="color:#f44336;">{{ ne.errorMessage || '未知错误' }}</pre>
+                </div>
               </div>
-              <!-- 错误信息 -->
-              <div v-if="store.executionResult.errorMessage" style="margin-top:12px;color:#f44336;">
-                <strong>错误：</strong>{{ store.executionResult.errorMessage }}
-              </div>
+            </div>
+            <div v-if="store.executionResult.context" style="margin-top:12px;">
+              <div style="font-size:12px;color:#888;margin-bottom:4px;">最终上下文：</div>
+              <pre>{{ formatJson(store.executionResult.context) }}</pre>
+            </div>
+            <div v-if="store.executionResult.errorMessage" style="margin-top:12px;color:#f44336;">
+              <strong>错误：</strong>{{ store.executionResult.errorMessage }}
             </div>
           </div>
         </div>
       </div>
     </div>
+
+    <ExecutionPlayer @step-change="onPlayerStepChange" />
+    <MermaidImporter v-if="showMermaid" @close="showMermaid = false" />
   </div>
 </template>
 
@@ -172,9 +174,9 @@ import api from './api/index.js'
 import NodePanel from './components/NodePanel.vue'
 import FlowEditor from './components/FlowEditor.vue'
 import PropertyPanel from './components/PropertyPanel.vue'
-import ExecutionPanel from './components/ExecutionPanel.vue'
 import MermaidImporter from './components/MermaidImporter.vue'
 import ExecutionPlayer from './components/ExecutionPlayer.vue'
+import JsonEditor from './components/JsonEditor.vue'
 
 const store = useWorkflowStore()
 const showMermaid = ref(false)
@@ -190,6 +192,7 @@ const tempName = ref('')
 const nameInput = ref(null)
 const viewMode = ref('graph')
 const codeError = ref('')
+const expandedNodes = ref(new Set())
 
 const startNodeSchema = computed(() => {
   const startNode = store.nodes.find(n => n.type === 'start')
@@ -221,7 +224,6 @@ watch(startNodeSchema, (schema) => {
   }
 }, { immediate: true })
 
-// 打开测试面板时重新初始化表单
 watch(showTestPanel, (visible) => {
   if (visible) {
     const schema = startNodeSchema.value
@@ -240,6 +242,7 @@ watch(showTestPanel, (visible) => {
     }
   }
 })
+
 let searchTimer = null
 
 document.addEventListener('click', (e) => {
@@ -354,6 +357,17 @@ async function handleTestExecute() {
 
 function handleClearExecution() {
   store.clearExecutionResult()
+  expandedNodes.value = new Set()
+}
+
+function toggleNodeDetail(id) {
+  const newSet = new Set(expandedNodes.value)
+  if (newSet.has(id)) {
+    newSet.delete(id)
+  } else {
+    newSet.add(id)
+  }
+  expandedNodes.value = newSet
 }
 
 function onPlayerStepChange(stepIndex) {
