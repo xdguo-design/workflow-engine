@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workflow.dto.*;
 import com.workflow.entity.*;
 import com.workflow.repository.*;
+import com.workflow.service.task.TaskExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.*;
@@ -19,7 +20,6 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class WorkflowEngine {
 
     private final WorkflowDefinitionRepository workflowRepo;
@@ -28,7 +28,28 @@ public class WorkflowEngine {
     private final WorkflowExecutionRepository executionRepo;
     private final NodeExecutionRepository nodeExecutionRepo;
     private final ObjectMapper objectMapper;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final List<TaskExecutor> taskExecutors;
+    private final RestTemplate restTemplate;
+
+    public WorkflowEngine(
+            WorkflowDefinitionRepository workflowRepo,
+            NodeDefinitionRepository nodeRepo,
+            EdgeDefinitionRepository edgeRepo,
+            WorkflowExecutionRepository executionRepo,
+            NodeExecutionRepository nodeExecutionRepo,
+            ObjectMapper objectMapper,
+            List<TaskExecutor> taskExecutors,
+            org.springframework.context.ApplicationContext applicationContext) {
+        this.workflowRepo = workflowRepo;
+        this.nodeRepo = nodeRepo;
+        this.edgeRepo = edgeRepo;
+        this.executionRepo = executionRepo;
+        this.nodeExecutionRepo = nodeExecutionRepo;
+        this.objectMapper = objectMapper;
+        this.taskExecutors = taskExecutors;
+        this.applicationContext = applicationContext;
+        this.restTemplate = new RestTemplate();
+    }
 
     @Transactional
     public ExecutionResponse execute(Long workflowId, Map<String, Object> context) {
@@ -386,19 +407,6 @@ public class WorkflowEngine {
 
     private final org.springframework.context.ApplicationContext applicationContext;
 
-    {
-        // 通过 setter 注入 ApplicationContext
-    }
-
-    // 需要注入 ApplicationContext
-    @org.springframework.beans.factory.annotation.Autowired
-    public void setApplicationContext(org.springframework.context.ApplicationContext ctx) {
-        // 通过字段注入
-    }
-
-    // 改用构造器注入
-    // 已在类顶部通过 @RequiredArgsConstructor 和 final 字段注入
-
     private void validateInputSchema(String schemaJson, Map<String, Object> context) {
         try {
             Map<String, Object> schema = objectMapper.readValue(schemaJson, new TypeReference<>() {});
@@ -457,10 +465,29 @@ public class WorkflowEngine {
     }
 
     private void processTaskNode(NodeDefinition node, Map<String, Object> context) {
+        // 检查是否有执行类型配置
         if (node.getConfig() != null && !node.getConfig().isEmpty()) {
             try {
                 Map<String, Object> config = objectMapper.readValue(node.getConfig(),
                         new TypeReference<>() {});
+                String executionType = (String) config.get("executionType");
+
+                if (executionType != null) {
+                    // 使用对应的执行器
+                    TaskExecutor executor = taskExecutors.stream()
+                            .filter(e -> e.getType().equals(executionType))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (executor != null) {
+                        executor.execute(node, context);
+                        return;
+                    }
+
+                    log.warn("No TaskExecutor found for type: {}", executionType);
+                }
+
+                // 兼容旧的 outputs 配置
                 if (config.containsKey("outputs")) {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> outputs = (Map<String, Object>) config.get("outputs");
@@ -468,7 +495,8 @@ public class WorkflowEngine {
                         context.put(entry.getKey(), entry.getValue());
                     }
                 }
-            } catch (JsonProcessingException ignored) {
+            } catch (JsonProcessingException e) {
+                log.warn("Failed to parse task node config", e);
             }
         }
     }
