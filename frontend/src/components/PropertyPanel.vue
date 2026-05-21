@@ -80,6 +80,32 @@
         </div>
       </template>
 
+      <!-- 结束节点：返回模式配置 -->
+      <template v-if="selectedNodeData.type === 'end'">
+        <div class="end-node-config">
+          <div class="form-group">
+            <label>返回模式</label>
+            <select
+              :value="endNodeReturnMode"
+              @change="updateEndNodeReturnMode($event.target.value)"
+            >
+              <option value="PASS_THROUGH">透传全部上下文</option>
+              <option value="SPECIFIC_FIELD">返回指定字段</option>
+            </select>
+          </div>
+          <div v-if="endNodeReturnMode === 'SPECIFIC_FIELD'" class="form-group">
+            <label>字段路径</label>
+            <input
+              type="text"
+              :value="endNodeFieldPath"
+              placeholder="如: data.result"
+              @input="updateEndNodeFieldPath($event.target.value)"
+            />
+            <span class="field-hint">使用点号分隔访问嵌套字段，如: user.address.city</span>
+          </div>
+        </div>
+      </template>
+
       <!-- 子流程节点：显示内部结构 -->
       <template v-if="selectedNodeData.type === 'subflow'">
         <div class="subflow-preview">
@@ -389,6 +415,46 @@ function saveSchema(schema) {
     store.updateNodeData(selectedNodeData.value.id, { inputSchema: JSON.stringify(schema, null, 2) })
   }
 }
+
+// 结束节点配置
+const endNodeReturnMode = computed(() => {
+  if (!selectedNodeData.value || selectedNodeData.value.type !== 'end') return 'PASS_THROUGH'
+  const config = parseNodeConfig(selectedNodeData.value)
+  return config?.returnMode || 'PASS_THROUGH'
+})
+
+const endNodeFieldPath = computed(() => {
+  if (!selectedNodeData.value || selectedNodeData.value.type !== 'end') return ''
+  const config = parseNodeConfig(selectedNodeData.value)
+  return config?.returnConfig?.fieldPath || ''
+})
+
+function parseNodeConfig(nodeData) {
+  const raw = nodeData?.data?.config
+  if (!raw) return null
+  try { return JSON.parse(raw) } catch { return null }
+}
+
+function updateEndNodeReturnMode(value) {
+  if (!selectedNodeData.value) return
+  const config = parseNodeConfig(selectedNodeData.value) || {}
+  config.returnMode = value
+  if (value === 'PASS_THROUGH') {
+    config.returnConfig = null
+  } else {
+    config.returnConfig = config.returnConfig || { fieldPath: '' }
+  }
+  store.updateNodeData(selectedNodeData.value.id, { config: JSON.stringify(config, null, 2) })
+}
+
+function updateEndNodeFieldPath(value) {
+  if (!selectedNodeData.value) return
+  const config = parseNodeConfig(selectedNodeData.value) || {}
+  config.returnMode = 'SPECIFIC_FIELD'
+  config.returnConfig = config.returnConfig || {}
+  config.returnConfig.fieldPath = value
+  store.updateNodeData(selectedNodeData.value.id, { config: JSON.stringify(config, null, 2) })
+}
 </script>
 
 <style scoped>
@@ -560,5 +626,18 @@ function saveSchema(schema) {
   font-family: 'Consolas', monospace;
   font-size: 12px;
   resize: vertical;
+}
+
+.end-node-config {
+  margin-top: 16px;
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+}
+
+.field-hint {
+  display: block;
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
 }
 </style>
