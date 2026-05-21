@@ -7,7 +7,6 @@ import { ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import { EditorView, basicSetup } from 'codemirror'
 import { json } from '@codemirror/lang-json'
 import { autocompletion } from '@codemirror/autocomplete'
-import { oneDark } from '@codemirror/theme-one-dark'
 import { createSchemaCompleter } from '../completion/schemaCompleter.js'
 
 const props = defineProps({
@@ -44,9 +43,7 @@ onMounted(() => {
     })
   ]
 
-  if (!props.readonly) {
-    extensions.push(EditorView.editable.of(true))
-  } else {
+  if (props.readonly) {
     extensions.push(EditorView.editable.of(false))
     extensions.push(EditorView.theme({
       '&': { backgroundColor: '#f5f5f5' }
@@ -61,9 +58,32 @@ onMounted(() => {
 })
 
 watch(() => props.schema, (newSchema) => {
-  if (view) {
-    view.dispatch({
-      effects: []
+  if (view && editorRef.value) {
+    view.destroy()
+    const extensions = [
+      basicSetup,
+      json(),
+      autocompletion({
+        override: newSchema ? [createSchemaCompleter(newSchema)] : []
+      }),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) {
+          emit('update:modelValue', update.state.doc.toString())
+        }
+      })
+    ]
+
+    if (props.readonly) {
+      extensions.push(EditorView.editable.of(false))
+      extensions.push(EditorView.theme({
+        '&': { backgroundColor: '#f5f5f5' }
+      }))
+    }
+
+    view = new EditorView({
+      doc: props.modelValue,
+      extensions: extensions,
+      parent: editorRef.value
     })
   }
 })
