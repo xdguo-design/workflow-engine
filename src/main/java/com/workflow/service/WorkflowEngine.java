@@ -98,11 +98,18 @@ public class WorkflowEngine {
                 if ("END".equals(currentNode.getNodeType())) {
                     nodeExecution.setStatus("COMPLETED");
                     nodeExecution.setEndTime(LocalDateTime.now());
-                    nodeExecution.setOutputData(toJsonSafe(executionContext));
+
+                    // 处理返回数据
+                    Map<String, Object> returnData = processEndNodeReturn(currentNode, executionContext);
+                    nodeExecution.setOutputData(toJsonSafe(returnData));
                     nodeExecutionRepo.save(nodeExecution);
-                    step.setOutputContext(toJsonSafe(executionContext));
+
+                    step.setOutputContext(toJsonSafe(returnData));
                     steps.add(step);
                     stepIndex++;
+
+                    // 更新最终上下文为返回数据
+                    executionContext = returnData;
                     break;
                 }
 
@@ -560,5 +567,55 @@ public class WorkflowEngine {
             case "METHOD" -> "METHOD: " + edge.getRuleConfig();
             default -> edge.getRuleConfig() != null ? edge.getRuleConfig() : "default";
         };
+    }
+
+    /**
+     * 处理结束节点的返回数据
+     */
+    private Map<String, Object> processEndNodeReturn(NodeDefinition endNode, Map<String, Object> context) {
+        if (endNode.getConfig() == null || endNode.getConfig().isBlank()) {
+            return new HashMap<>(context);
+        }
+
+        try {
+            Map<String, Object> config = objectMapper.readValue(endNode.getConfig(), new TypeReference<>() {});
+            String returnMode = (String) config.get("returnMode");
+
+            if ("SPECIFIC_FIELD".equals(returnMode)) {
+                Map<String, Object> returnConfig = (Map<String, Object>) config.get("returnConfig");
+                if (returnConfig != null) {
+                    String fieldPath = (String) returnConfig.get("fieldPath");
+                    if (fieldPath != null && !fieldPath.isBlank()) {
+                        Object fieldValue = getFieldValueByPath(context, fieldPath);
+                        Map<String, Object> result = new HashMap<>();
+                        result.put("result", fieldValue);
+                        return result;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to process end node return config, using pass-through mode", e);
+        }
+
+        // 默认透传全部上下文
+        return new HashMap<>(context);
+    }
+
+    /**
+     * 根据路径获取字段值（支持点号分隔的路径）
+     */
+    private Object getFieldValueByPath(Map<String, Object> data, String path) {
+        String[] parts = path.split("\\.");
+        Object current = data;
+
+        for (String part : parts) {
+            if (current instanceof Map) {
+                current = ((Map<String, Object>) current).get(part);
+            } else {
+                return null;
+            }
+        }
+
+        return current;
     }
 }
