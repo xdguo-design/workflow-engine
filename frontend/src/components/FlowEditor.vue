@@ -145,16 +145,20 @@ const highlightedEdgeIds = computed(() => {
   return steps.slice(1, store.playbackStep + 1).map(s => s.edgeId).filter(Boolean)
 })
 
-watch(() => store.playbackStep, () => {
-  const steps = store.executionSteps
-  store.nodes.forEach(node => {
-    const isHighlighted = highlightedNodeIds.value.includes(node.id)
-    const isCurrent = store.playbackStep >= 0 && steps[store.playbackStep]?.nodeId === node.id
-    updateNode(node.id, {
-      classList: isHighlighted ? (isCurrent ? ['executed', 'current-step'] : ['executed']) : (store.executedNodeIds.length > 0 ? ['not-executed'] : [])
+watch(
+  () => [store.executedNodeIds, store.playbackStep, store.executionSteps],
+  () => {
+    const steps = store.executionSteps
+    store.nodes.forEach(node => {
+      const isHighlighted = highlightedNodeIds.value.includes(node.id)
+      const isCurrent = store.playbackStep >= 0 && steps[store.playbackStep]?.nodeId === node.id
+      updateNode(node.id, {
+        classList: isHighlighted ? (isCurrent ? ['executed', 'current-step'] : ['executed']) : (store.executedNodeIds.length > 0 ? ['not-executed'] : [])
+      })
     })
-  })
-})
+  },
+  { deep: true }
+)
 
 // 默认边选项
 const defaultEdgeOptions = {

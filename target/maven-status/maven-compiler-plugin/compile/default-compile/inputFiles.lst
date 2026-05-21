@@ -7,6 +7,7 @@ D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\ConditionDto.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\ConditionGroupDto.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\ExecuteRequest.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\ExecutionResponse.java
+D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\ExecutionStepResponse.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\MermaidParseRequest.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\MermaidParseResponse.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\dto\NodeExecutionResponse.java
@@ -24,6 +25,10 @@ D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\repository\NodeExecut
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\repository\WorkflowDefinitionRepository.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\repository\WorkflowExecutionRepository.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\MermaidParser.java
+D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\task\BeanTaskExecutor.java
+D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\task\MqTaskExecutor.java
+D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\task\RestTaskExecutor.java
+D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\task\TaskExecutor.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\WorkflowEngine.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\service\WorkflowService.java
 D:\WorkSpace\ws\workflow-engine\src\main\java\com\workflow\WorkflowApplication.java
