@@ -157,7 +157,26 @@ export const useWorkflowStore = defineStore('workflow', () => {
     currentWorkflow.value = res.data
     if (res.data.graphJson) {
       const graph = JSON.parse(res.data.graphJson)
-      nodes.value = graph.nodes || []
+      // 恢复子流程节点的引用信息
+      nodes.value = (graph.nodes || []).map(n => {
+        if (n.type === 'subflow' && n.data?.config) {
+          try {
+            const config = typeof n.data.config === 'string' ? JSON.parse(n.data.config) : n.data.config
+            if (config.refWorkflowId) {
+              return {
+                ...n,
+                data: {
+                  ...n.data,
+                  refWorkflowId: config.refWorkflowId,
+                  inputMapping: config.inputMapping || {},
+                  outputKey: config.outputKey || 'subflowResult'
+                }
+              }
+            }
+          } catch { /* ignore */ }
+        }
+        return n
+      })
       edges.value = graph.edges || []
       recalcCounters()
     }
@@ -166,7 +185,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   async function saveWorkflow() {
     if (!currentWorkflow.value) return
-    const graphJson = JSON.stringify({ nodes: nodes.value, edges: edges.value })
+    // 为子流程节点构建 config
+    const nodesToSave = nodes.value.map(n => {
+      if (n.type === 'subflow' && n.data.refWorkflowId) {
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            config: JSON.stringify({
+              refWorkflowId: n.data.refWorkflowId,
+              inputMapping: n.data.inputMapping || {},
+              outputKey: n.data.outputKey || 'subflowResult'
+            })
+          }
+        }
+      }
+      return n
+    })
+    const graphJson = JSON.stringify({ nodes: nodesToSave, edges: edges.value })
     const res = await api.updateWorkflow(currentWorkflow.value.id, {
       name: currentWorkflow.value.name,
       graphJson
