@@ -1,0 +1,124 @@
+<h2>编辑器顶栏布局方案</h2>
+<p class="subtitle">将"退出/新建"与功能按钮分组，让职责更清晰</p>
+
+<div class="section">
+  <h3>当前布局（无分组）</h3>
+  <div class="mockup">
+    <div class="mockup-header">当前：所有按钮混在一起</div>
+    <div class="mockup-body">
+      <div style="display:flex;align-items:center;gap:6px;padding:12px;background:#f5f5f5;border-radius:6px;flex-wrap:wrap;font-size:13px;">
+        <span style="font-weight:600;margin-right:4px;">我的流程 ✏</span>
+        <span style="color:#e53935;">●</span>
+        <div style="flex:1;"></div>
+        <button class="mock-button" style="font-size:12px;">图形</button>
+        <button class="mock-button" style="font-size:12px;">代码</button>
+        <button class="mock-button" style="font-size:12px;">← 返回</button>
+        <button class="mock-button" style="font-size:12px;">+ 新建</button>
+        <button class="mock-button" style="font-size:12px;background:#1976d2;color:#fff;">保存</button>
+        <button class="mock-button" style="font-size:12px;">Mermaid 导入</button>
+        <button class="mock-button" style="font-size:12px;background:#43a047;color:#fff;">▶ 测试</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>左侧操作菜单 + 右侧功能按钮</h3>
+      <p>左上角放 Logo/菜单下拉（退出、新建），右侧保留功能按钮</p>
+    </div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>分组顶栏：导航区 | 功能区</h3>
+      <p>用分隔线把顶栏分为左（名称+退出+新建）和右（保存+测试等功能）</p>
+    </div>
+  </div>
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>顶部双行：导航栏 + 工具栏</h3>
+      <p>第一行是导航（退出、名称、新建），第二行是工具（保存、导入、测试）</p>
+    </div>
+  </div>
+</div>
+
+<!-- 详细预览 -->
+<div class="section" style="margin-top:24px;">
+  <h3>方案预览</h3>
+
+  <div class="split">
+    <div class="mockup">
+      <div class="mockup-header">A - 左侧菜单下拉</div>
+      <div class="mockup-body">
+        <div style="padding:8px 12px;background:#f5f5f5;border-radius:6px;">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+            <div style="position:relative;display:inline-block;">
+              <button class="mock-button" style="font-size:12px;padding:4px 8px;">☰ 菜单 ▾</button>
+              <div style="position:absolute;top:100%;left:0;background:#fff;border:1px solid #ddd;border-radius:4px;margin-top:2px;min-width:120px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                <div style="padding:8px 12px;border-bottom:1px solid #eee;font-size:12px;cursor:pointer;">+ 新建流程</div>
+                <div style="padding:8px 12px;font-size:12px;cursor:pointer;color:#e53935;">← 退出编辑</div>
+              </div>
+            </div>
+            <span style="font-weight:600;">我的流程 ✏</span>
+            <span style="color:#e53935;font-size:10px;">●</span>
+            <div style="flex:1;"></div>
+            <button class="mock-button" style="font-size:12px;">图形</button>
+            <button class="mock-button" style="font-size:12px;">代码</button>
+            <button class="mock-button" style="font-size:12px;background:#1976d2;color:#fff;">保存</button>
+            <button class="mock-button" style="font-size:12px;">Mermaid 导入</button>
+            <button class="mock-button" style="font-size:12px;background:#43a047;color:#fff;">▶ 测试</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <div class="mockup-header">B - 分组顶栏</div>
+      <div class="mockup-body">
+        <div style="padding:8px 12px;background:#f5f5f5;border-radius:6px;">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+            <button class="mock-button" style="font-size:12px;">← 退出</button>
+            <span style="font-weight:600;">我的流程 ✏</span>
+            <span style="color:#e53935;font-size:10px;">●</span>
+            <button class="mock-button" style="font-size:12px;">+ 新建</button>
+            <div style="width:1px;height:20px;background:#ccc;margin:0 6px;"></div>
+            <div style="flex:1;"></div>
+            <button class="mock-button" style="font-size:12px;">图形</button>
+            <button class="mock-button" style="font-size:12px;">代码</button>
+            <button class="mock-button" style="font-size:12px;background:#1976d2;color:#fff;">保存</button>
+            <button class="mock-button" style="font-size:12px;">Mermaid 导入</button>
+            <button class="mock-button" style="font-size:12px;background:#43a047;color:#fff;">▶ 测试</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup" style="margin-top:12px;">
+    <div class="mockup-header">C - 双行布局</div>
+    <div class="mockup-body">
+      <div style="border-radius:6px;overflow:hidden;">
+        <!-- 第一行 -->
+        <div style="padding:6px 12px;background:#37474f;color:#fff;display:flex;align-items:center;gap:8px;font-size:13px;">
+          <button style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:4px 10px;border-radius:3px;font-size:12px;cursor:pointer;">← 退出</button>
+          <span style="font-weight:600;">我的流程 ✏</span>
+          <span style="color:#ffab00;font-size:10px;">●</span>
+          <button style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:4px 10px;border-radius:3px;font-size:12px;cursor:pointer;">+ 新建</button>
+        </div>
+        <!-- 第二行 -->
+        <div style="padding:6px 12px;background:#f5f5f5;display:flex;align-items:center;gap:6px;font-size:13px;">
+          <div style="flex:1;"></div>
+          <button class="mock-button" style="font-size:12px;">图形</button>
+          <button class="mock-button" style="font-size:12px;">代码</button>
+          <button class="mock-button" style="font-size:12px;background:#1976d2;color:#fff;">保存</button>
+          <button class="mock-button" style="font-size:12px;">Mermaid 导入</button>
+          <button class="mock-button" style="font-size:12px;background:#43a047;color:#fff;">▶ 测试</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,128 @@
+<h2>工作流子流程引用 — 整体设计</h2>
+<p class="subtitle">发布机制 + 子流程节点 + 顶栏布局</p>
+
+<div class="section">
+  <h3>1. 顶栏布局重构（方案 B）</h3>
+  <div class="mockup">
+    <div class="mockup-body">
+      <div style="padding:8px 12px;background:#f5f5f5;border-radius:6px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+          <button class="mock-button" style="font-size:12px;">← 退出</button>
+          <span style="font-weight:600;">评分流程 v2 ✏</span>
+          <span style="color:#e53935;font-size:10px;">●</span>
+          <button class="mock-button" style="font-size:12px;">+ 新建</button>
+          <div style="width:1px;height:20px;background:#ccc;margin:0 6px;"></div>
+          <div style="flex:1;"></div>
+          <button class="mock-button" style="font-size:12px;">图形</button>
+          <button class="mock-button" style="font-size:12px;">代码</button>
+          <button class="mock-button" style="font-size:12px;background:#1976d2;color:#fff;">保存</button>
+          <button class="mock-button" style="font-size:12px;background:#ff9800;color:#fff;">📦 发布</button>
+          <button class="mock-button" style="font-size:12px;">Mermaid 导入</button>
+          <button class="mock-button" style="font-size:12px;background:#43a047;color:#fff;">▶ 测试</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:20px;">
+  <h3>2. 工作流状态流转</h3>
+  <div class="mockup">
+    <div class="mockup-body" style="padding:20px;text-align:center;">
+      <div style="display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;">
+        <div style="padding:10px 20px;background:#fff3e0;border:2px solid #ff9800;border-radius:8px;font-weight:600;font-size:14px;">草稿 DRAFT</div>
+        <div style="font-size:20px;color:#999;">→ 保存 →</div>
+        <div style="padding:10px 20px;background:#e3f2fd;border:2px solid #1976d2;border-radius:8px;font-weight:600;font-size:14px;">已保存 SAVED</div>
+        <div style="font-size:20px;color:#999;">→ 发布 →</div>
+        <div style="padding:10px 20px;background:#e8f5e9;border:2px solid #43a047;border-radius:8px;font-weight:600;font-size:14px;">已发布 PUBLISHED</div>
+      </div>
+      <div style="margin-top:16px;color:#666;font-size:13px;">
+        <p><strong>草稿</strong>：可编辑、可删除</p>
+        <p><strong>已发布</strong>：不可修改，可被其他工作流引用为子流程节点</p>
+        <p style="color:#e53935;">已发布的工作流仍可「取消发布」回到草稿状态</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:20px;">
+  <h3>3. 子流程引用 — 左侧面板拖拽</h3>
+  <div class="mockup">
+    <div class="mockup-header">左侧面板「已有工作流」Tab（仅显示已发布的）</div>
+    <div class="mockup-body" style="display:flex;gap:0;">
+      <!-- 左侧面板 -->
+      <div style="width:220px;border-right:1px solid #ddd;padding:12px;background:#fafafa;flex-shrink:0;">
+        <div style="display:flex;gap:4px;margin-bottom:12px;">
+          <button style="font-size:11px;padding:3px 8px;border:1px solid #ddd;border-radius:3px;background:#fff;">基础节点</button>
+          <button style="font-size:11px;padding:3px 8px;border:none;border-radius:3px;background:#1976d2;color:#fff;">已发布流程</button>
+        </div>
+        <div style="font-size:12px;color:#999;margin-bottom:8px;">拖拽到画布使用 ↓</div>
+        <div style="border:1px solid #43a047;border-radius:6px;padding:8px;margin-bottom:8px;background:#e8f5e9;cursor:grab;font-size:12px;">
+          <div style="font-weight:600;">📋 评分模型</div>
+          <div style="color:#666;font-size:11px;">3 节点 · 2 边</div>
+        </div>
+        <div style="border:1px solid #43a047;border-radius:6px;padding:8px;margin-bottom:8px;background:#e8f5e9;cursor:grab;font-size:12px;">
+          <div style="font-weight:600;">📋 审批流程</div>
+          <div style="color:#666;font-size:11px;">5 节点 · 4 边</div>
+        </div>
+        <div style="border:1px solid #43a047;border-radius:6px;padding:8px;background:#e8f5e9;cursor:grab;font-size:12px;">
+          <div style="font-weight:600;">📋 风控检查</div>
+          <div style="color:#666;font-size:11px;">4 节点 · 3 边</div>
+        </div>
+      </div>
+      <!-- 画布 -->
+      <div style="flex:1;padding:20px;min-height:200px;background:#fff;position:relative;">
+        <div style="position:absolute;top:40px;left:40px;padding:10px 16px;border:2px dashed #9c27b0;border-radius:8px;background:#f3e5f5;text-align:center;font-size:12px;">
+          <div style="font-weight:600;">📋 评分模型</div>
+          <div style="color:#666;font-size:10px;margin-top:2px;">子流程 · 3 节点 · 2 边</div>
+          <div style="margin-top:6px;display:flex;gap:4px;justify-content:center;">
+            <span style="background:#e8f5e9;padding:1px 6px;border-radius:3px;font-size:10px;color:#43a047;">▶ input</span>
+            <span style="background:#ffebee;padding:1px 6px;border-radius:3px;font-size:10px;color:#e53935;">■ output</span>
+          </div>
+        </div>
+        <div style="position:absolute;top:40px;right:60px;padding:10px 16px;border:2px dashed #9c27b0;border-radius:8px;background:#f3e5f5;text-align:center;font-size:12px;">
+          <div style="font-weight:600;">📋 审批流程</div>
+          <div style="color:#666;font-size:10px;margin-top:2px;">子流程 · 5 节点 · 4 边</div>
+          <div style="margin-top:6px;display:flex;gap:4px;justify-content:center;">
+            <span style="background:#e8f5e9;padding:1px 6px;border-radius:3px;font-size:10px;color:#43a047;">▶ input</span>
+            <span style="background:#ffebee;padding:1px 6px;border-radius:3px;font-size:10px;color:#e53935;">■ output</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:20px;">
+  <h3>4. 子流程数据传递</h3>
+  <div class="mockup">
+    <div class="mockup-body" style="padding:16px;">
+      <div style="text-align:center;font-size:13px;">
+        <div style="display:inline-flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;">
+          <div style="text-align:center;">
+            <div style="padding:8px 16px;background:#e3f2fd;border:1px solid #1976d2;border-radius:6px;">父工作流上下文</div>
+            <div style="font-size:11px;color:#666;margin-top:4px;">{ score: 85, name: "张三" }</div>
+          </div>
+          <div style="font-size:18px;">→</div>
+          <div style="text-align:center;">
+            <div style="padding:8px 16px;background:#e8f5e9;border:1px solid #43a047;border-radius:6px;">子流程入参映射</div>
+            <div style="font-size:11px;color:#666;margin-top:4px;">子流程.start 的 JSON Schema</div>
+          </div>
+          <div style="font-size:18px;">→</div>
+          <div style="text-align:center;">
+            <div style="padding:8px 16px;background:#f3e5f5;border:1px solid #9c27b0;border-radius:6px;">子流程执行</div>
+            <div style="font-size:11px;color:#666;margin-top:4px;">独立的内部流程运行</div>
+          </div>
+          <div style="font-size:18px;">→</div>
+          <div style="text-align:center;">
+            <div style="padding:8px 16px;background:#ffebee;border:1px solid #e53935;border-radius:6px;">返回结果到父流程</div>
+            <div style="font-size:11px;color:#666;margin-top:4px;">{ result: "approved", level: "A" }</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px;padding:10px;background:#fffde7;border-radius:4px;font-size:12px;color:#666;">
+        <strong>关键规则：</strong>子流程的 START 节点定义了入参 JSON Schema，END 节点定义了返回结构。父流程的子流程节点属性面板里可以配置入参映射（将父上下文的哪些字段传给子流程）。
+      </div>
+    </div>
+  </div>
+</div>
