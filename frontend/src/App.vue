@@ -30,9 +30,11 @@
         </span>
       </div>
       <div class="actions">
-        <button class="btn primary" @click.stop="handleOpen(wf.id)">编辑</button>
-        <button class="btn success" @click.stop="handleQuickExecute(wf.id)">执行</button>
-        <button class="btn danger" @click.stop="handleDelete(wf.id)">删除</button>
+        <button v-if="wf.status === 'PUBLISHED'" class="btn" @click.stop="handleOpen(wf.id)">查看</button>
+        <button v-else class="btn primary" @click.stop="handleOpen(wf.id)">编辑</button>
+        <button v-if="wf.status !== 'PUBLISHED'" class="btn success" @click.stop="handleQuickExecute(wf.id)">执行</button>
+        <button v-if="wf.status === 'PUBLISHED'" class="btn" @click.stop="handleUnpublishFromList(wf.id)">取消发布</button>
+        <button v-if="wf.status !== 'PUBLISHED'" class="btn danger" @click.stop="handleDelete(wf.id)">删除</button>
       </div>
     </div>
   </div>
@@ -449,6 +451,16 @@ async function handleQuickExecute(id) {
 
 async function handleDelete(id) {
   if (confirm('确认删除该流程？')) { await api.deleteWorkflow(id); await store.fetchWorkflows(searchKeyword.value) }
+}
+
+async function handleUnpublishFromList(id) {
+  if (!confirm('取消发布后该流程将恢复为草稿状态，确定吗？')) return
+  try {
+    await store.unpublishWorkflow(id)
+    await store.fetchWorkflows(searchKeyword.value)
+  } catch (e) {
+    alert('取消发布失败：' + (e.response?.data?.message || e.message))
+  }
 }
 </script>
 
