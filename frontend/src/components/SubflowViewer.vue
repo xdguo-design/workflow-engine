@@ -10,9 +10,9 @@
       <div class="dialog-body">
         <div class="subflow-canvas" ref="canvasRef">
           <VueFlow
-            v-if="innerNodes.length > 0"
-            :nodes="innerNodes"
-            :edges="innerEdges"
+            v-if="displayNodes.length > 0"
+            :nodes="displayNodes"
+            :edges="displayEdges"
             :node-types="nodeTypes"
             fit-view-on-init
             :nodes-draggable="false"
@@ -35,7 +35,7 @@
         <div class="subflow-info-panel">
           <h4>节点列表</h4>
           <div class="info-nodes-list">
-            <div v-for="n in innerNodes" :key="n.id" class="info-node-item">
+            <div v-for="n in displayNodes" :key="n.id" class="info-node-item">
               <span class="info-node-icon" :class="n.type">{{ typeIcon(n.type) }}</span>
               <span class="info-node-label">{{ n.data?.label || n.id }}</span>
               <span class="info-node-type">{{ n.type }}</span>
@@ -43,7 +43,7 @@
           </div>
           <h4>连线列表</h4>
           <div class="info-edges-list">
-            <div v-for="e in innerEdges" :key="e.id" class="info-edge-item">
+            <div v-for="e in displayEdges" :key="e.id" class="info-edge-item">
               <span class="info-edge-source">{{ e.source }}</span>
               <span class="info-edge-arrow">→</span>
               <span class="info-edge-target">{{ e.target }}</span>
@@ -68,6 +68,7 @@ import '@vue-flow/core/dist/theme-default.css'
 import '@vue-flow/controls/dist/style.css'
 import '@vue-flow/minimap/dist/style.css'
 import SubflowNode from './SubflowNode.vue'
+import api from '../api/index.js'
 
 const props = defineProps({
   visible: Boolean,
@@ -79,19 +80,46 @@ const emit = defineEmits(['close'])
 const nodeTypes = { subflow: SubflowNode }
 
 const innerNodes = computed(() => {
-  if (!props.node?.data?.subflowNodes) return []
-  return props.node.data.subflowNodes.map(n => ({
-    ...n,
-    position: n.position || { x: 100, y: 100 }
-  }))
+  if (props.node?.data?.subflowNodes) {
+    return props.node.data.subflowNodes.map(n => ({
+      ...n,
+      position: n.position || { x: 100, y: 100 }
+    }))
+  }
+  return []
 })
 
 const innerEdges = computed(() => {
-  if (!props.node?.data?.subflowEdges) return []
-  return props.node.data.subflowEdges
+  if (props.node?.data?.subflowEdges) return props.node.data.subflowEdges
+  return []
 })
 
 const nodeData = computed(() => props.node?.data)
+
+// Reference mode: load from API
+const loadedNodes = ref([])
+const loadedEdges = ref([])
+
+watch(() => props.visible, async (visible) => {
+  if (visible && props.node?.data?.refWorkflowId && !props.node?.data?.subflowNodes) {
+    try {
+      const res = await api.getWorkflow(props.node.data.refWorkflowId)
+      if (res.data.graphJson) {
+        const graph = JSON.parse(res.data.graphJson)
+        loadedNodes.value = (graph.nodes || []).map(n => ({
+          ...n,
+          position: n.position || { x: 100, y: 100 }
+        }))
+        loadedEdges.value = graph.edges || []
+      }
+    } catch (e) {
+      console.error('Failed to load subflow workflow:', e)
+    }
+  }
+}, { immediate: true })
+
+const displayNodes = computed(() => innerNodes.value.length > 0 ? innerNodes.value : loadedNodes.value)
+const displayEdges = computed(() => innerEdges.value.length > 0 ? innerEdges.value : loadedEdges.value)
 
 function typeIcon(type) {
   const icons = { start: '●', end: '◉', task: '■', condition: '◆', subflow: '📦' }
