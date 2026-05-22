@@ -41,33 +41,43 @@
     <NodePanel />
     <div class="canvas-area">
       <div class="top-bar">
-        <span
-          v-if="!editingName"
-          class="workflow-name workflow-name-editable"
-          @click="startRename"
-          title="点击重命名"
-        >{{ store.currentWorkflow.name }} <span class="rename-hint">✏</span></span>
-        <input
-          v-else
-          ref="nameInput"
-          class="workflow-name-input"
-          v-model="tempName"
-          @blur="confirmRename"
-          @keyup.enter="confirmRename"
-          @keyup.escape="cancelRename"
-        />
-        <span v-if="store.hasUnsavedChanges()" class="unsaved-dot" title="有未保存的修改">●</span>
-        <div class="top-bar-spacer"></div>
-        <div class="view-toggle">
-          <button :class="['btn', 'btn-sm', viewMode === 'graph' ? 'primary' : '']" @click="viewMode = 'graph'">图形</button>
-          <button :class="['btn', 'btn-sm', viewMode === 'code' ? 'primary' : '']" @click="viewMode = 'code'">代码</button>
+        <!-- 左侧导航区 -->
+        <div class="top-bar-nav">
+          <button class="btn" @click="handleBack">← 退出</button>
+          <span
+            v-if="!editingName"
+            class="workflow-name workflow-name-editable"
+            @click="startRename"
+            title="点击重命名"
+          >{{ store.currentWorkflow.name }} <span class="rename-hint">✏</span></span>
+          <input
+            v-else
+            ref="nameInput"
+            class="workflow-name-input"
+            v-model="tempName"
+            @blur="confirmRename"
+            @keyup.enter="confirmRename"
+            @keyup.escape="cancelRename"
+          />
+          <span v-if="store.hasUnsavedChanges()" class="unsaved-dot" title="有未保存的修改">●</span>
+          <button class="btn" @click="handleNewFromEditor">+ 新建</button>
         </div>
-        <button class="btn" @click="handleBack">← 返回</button>
-        <button class="btn" @click="handleNewFromEditor">+ 新建</button>
-        <button class="btn primary" @click="handleSave">保存</button>
-        <button class="btn" @click="showMermaid = true">Mermaid 导入</button>
-        <button class="btn success" @click="showTestPanel = true">▶ 测试</button>
-        <button class="btn danger" @click="handleClearExecution" v-if="store.executionResult">清除执行</button>
+        <!-- 分隔线 -->
+        <div class="top-bar-divider"></div>
+        <!-- 右侧功能区 -->
+        <div class="top-bar-actions">
+          <div class="view-toggle">
+            <button :class="['btn', 'btn-sm', viewMode === 'graph' ? 'primary' : '']" @click="viewMode = 'graph'">图形</button>
+            <button :class="['btn', 'btn-sm', viewMode === 'code' ? 'primary' : '']" @click="viewMode = 'code'">代码</button>
+          </div>
+          <button class="btn primary" @click="handleSave">保存</button>
+          <button v-if="store.currentWorkflow.status === 'DRAFT'" class="btn publish-btn" @click="handlePublish">📦 发布</button>
+          <span v-else-if="store.currentWorkflow.status === 'PUBLISHED'" class="published-badge">已发布</span>
+          <button v-if="store.currentWorkflow.status === 'PUBLISHED'" class="btn" @click="handleUnpublish">取消发布</button>
+          <button class="btn" @click="showMermaid = true">Mermaid 导入</button>
+          <button class="btn success" @click="showTestPanel = true">▶ 测试</button>
+          <button class="btn danger" @click="handleClearExecution" v-if="store.executionResult">清除执行</button>
+        </div>
       </div>
       <FlowEditor v-if="viewMode === 'graph'" />
       <div v-if="viewMode === 'code'" class="code-editor-area">
@@ -266,7 +276,7 @@ function onSearchInput() {
 function clearSearch() { searchKeyword.value = ''; store.fetchWorkflows() }
 
 function statusLabel(status) {
-  const map = { DRAFT: '草稿', RUNNING: '运行中', COMPLETED: '已完成', FAILED: '失败', ARCHIVED: '已归档' }
+  const map = { DRAFT: '草稿', RUNNING: '运行中', COMPLETED: '已完成', FAILED: '失败', ARCHIVED: '已归档', PUBLISHED: '已发布' }
   return map[status] || status
 }
 
@@ -321,6 +331,32 @@ async function handleNewFromEditor() {
 }
 
 async function handleSave() { await store.saveWorkflow(); alert('保存成功') }
+
+async function handlePublish() {
+  if (store.hasUnsavedChanges()) {
+    alert('请先保存再发布')
+    return
+  }
+  if (!confirm('发布后该流程将不可修改，确定发布吗？')) return
+  try {
+    await store.publishWorkflow(store.currentWorkflow.id)
+    store.currentWorkflow.status = 'PUBLISHED'
+    alert('发布成功！该流程现在可以被其他流程引用为子流程。')
+  } catch (e) {
+    alert('发布失败：' + (e.response?.data?.message || e.message))
+  }
+}
+
+async function handleUnpublish() {
+  if (!confirm('取消发布后该流程将恢复为草稿状态，确定吗？')) return
+  try {
+    await store.unpublishWorkflow(store.currentWorkflow.id)
+    store.currentWorkflow.status = 'DRAFT'
+    alert('已取消发布，流程恢复为草稿状态。')
+  } catch (e) {
+    alert('取消发布失败：' + (e.response?.data?.message || e.message))
+  }
+}
 
 async function startRename() {
   tempName.value = store.currentWorkflow.name
@@ -415,3 +451,41 @@ async function handleDelete(id) {
   if (confirm('确认删除该流程？')) { await api.deleteWorkflow(id); await store.fetchWorkflows(searchKeyword.value) }
 }
 </script>
+
+<style>
+.top-bar-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-bar-divider {
+  width: 1px;
+  height: 24px;
+  background: #ccc;
+  margin: 0 8px;
+  flex-shrink: 0;
+}
+
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.publish-btn {
+  background: #ff9800 !important;
+  color: white !important;
+  border-color: #ff9800 !important;
+}
+
+.published-badge {
+  padding: 4px 10px;
+  background: #e8f5e9;
+  color: #43a047;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+</style>
