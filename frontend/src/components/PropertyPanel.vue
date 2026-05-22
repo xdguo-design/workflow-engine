@@ -214,20 +214,39 @@
       <!-- 子流程节点：显示内部结构 -->
       <template v-if="selectedNodeData.type === 'subflow'">
         <div class="subflow-preview">
-          <h4>📦 子流程结构</h4>
-          <div class="subflow-nodes-list">
-            <div
-              v-for="child in selectedNodeData.data.subflowNodes"
-              :key="child.id"
-              class="child-node-item"
-            >
-              <span class="child-node-icon" :class="child.type">{{ typeIcon(child.type) }}</span>
-              <span class="child-node-label">{{ child.data.label }}</span>
-              <span class="child-node-type">{{ child.type }}</span>
+          <h4>📦 子流程引用</h4>
+          <div class="subflow-ref-info" v-if="selectedNodeData.data.refWorkflowId">
+            <div class="form-group">
+              <label>引用流程</label>
+              <input :value="'#' + selectedNodeData.data.refWorkflowId + ' ' + (selectedNodeData.data.refWorkflowName || '')" disabled />
             </div>
           </div>
-          <div class="subflow-edges-count">
-            共 {{ selectedNodeData.data.subflowNodes.length }} 节点 · {{ selectedNodeData.data.subflowEdges.length }} 连线
+          <!-- 入参映射 -->
+          <div class="subflow-mapping" v-if="selectedNodeData.data.refWorkflowId">
+            <h4>入参映射</h4>
+            <div class="mapping-hint">将父上下文字段映射到子流程入参</div>
+            <div v-for="(value, key) in subflowInputMapping" :key="key" class="mapping-row">
+              <input :value="key" disabled class="mapping-key" />
+              <span class="mapping-arrow">←</span>
+              <input
+                :value="value"
+                placeholder="{{context.fieldName}}"
+                @input="updateSubflowMapping(key, $event.target.value)"
+                class="mapping-value"
+              />
+              <button class="remove-condition" @click="removeSubflowMapping(key)">×</button>
+            </div>
+            <button class="add-condition-btn" @click="addSubflowMapping">+ 添加映射</button>
+          </div>
+          <!-- 出参配置 -->
+          <div class="form-group" style="margin-top:12px;">
+            <label>输出到上下文的 Key</label>
+            <input
+              :value="selectedNodeData.data.outputKey || 'subflowResult'"
+              @input="updateSubflowOutputKey($event.target.value)"
+              placeholder="subflowResult"
+            />
+            <span class="field-hint">子流程返回结果将写入父上下文的这个字段</span>
           </div>
         </div>
       </template>
@@ -236,6 +255,20 @@
     <!-- 连线属性 -->
     <template v-if="selectedEdgeData">
       <h3>连线属性</h3>
+      <div class="form-group">
+        <label>选择连线</label>
+        <select @change="store.selectedEdge = $event.target.value">
+          <option value="">-- 选择一条连线 --</option>
+          <option
+            v-for="edge in store.edges"
+            :key="edge.id"
+            :value="edge.id"
+            :selected="edge.id === selectedEdgeData.id"
+          >
+            {{ edge.source }} → {{ edge.target }} {{ edge.label ? '(' + edge.label + ')' : '' }}
+          </option>
+        </select>
+      </div>
       <div class="form-group">
         <label>连线 ID</label>
         <input :value="selectedEdgeData.id" disabled />
@@ -349,6 +382,21 @@
       <div class="empty-icon">👈</div>
       <p>点击节点或连线查看属性</p>
       <p class="empty-sub">拖拽左侧面板的节点到画布开始创建流程</p>
+
+      <!-- 快速选择连线 -->
+      <div v-if="store.edges.length > 0" class="quick-edge-select">
+        <label>快速选择连线：</label>
+        <select @change="store.selectedEdge = $event.target.value" class="edge-select-dropdown">
+          <option value="">-- 选择一条连线 --</option>
+          <option
+            v-for="edge in store.edges"
+            :key="edge.id"
+            :value="edge.id"
+          >
+            {{ edge.source }} → {{ edge.target }} {{ edge.label ? '(' + edge.label + ')' : '' }}
+          </option>
+        </select>
+      </div>
     </div>
   </div>
 </template>
@@ -594,6 +642,39 @@ function updateTaskConfig(key, value) {
   config.executionConfig[key] = value
   store.updateNodeData(selectedNodeData.value.id, { config: JSON.stringify(config, null, 2) })
 }
+
+// 子流程节点映射
+const subflowInputMapping = computed(() => {
+  if (!selectedNodeData.value || selectedNodeData.value.type !== 'subflow') return {}
+  return selectedNodeData.value.data.inputMapping || {}
+})
+
+function updateSubflowMapping(key, value) {
+  if (!selectedNodeData.value) return
+  const mapping = { ...(selectedNodeData.value.data.inputMapping || {}) }
+  mapping[key] = value
+  store.updateNodeData(selectedNodeData.value.id, { inputMapping: mapping })
+}
+
+function removeSubflowMapping(key) {
+  if (!selectedNodeData.value) return
+  const mapping = { ...(selectedNodeData.value.data.inputMapping || {}) }
+  delete mapping[key]
+  store.updateNodeData(selectedNodeData.value.id, { inputMapping: mapping })
+}
+
+function addSubflowMapping() {
+  if (!selectedNodeData.value) return
+  const mapping = { ...(selectedNodeData.value.data.inputMapping || {}) }
+  const newKey = `param_${Object.keys(mapping).length + 1}`
+  mapping[newKey] = ''
+  store.updateNodeData(selectedNodeData.value.id, { inputMapping: mapping })
+}
+
+function updateSubflowOutputKey(value) {
+  if (!selectedNodeData.value) return
+  store.updateNodeData(selectedNodeData.value.id, { outputKey: value })
+}
 </script>
 
 <style scoped>
@@ -789,6 +870,73 @@ function updateTaskConfig(key, value) {
 .task-execution-config textarea {
   min-height: 80px;
   font-family: 'Consolas', monospace;
+  font-size: 12px;
+}
+
+.quick-edge-select {
+  margin-top: 20px;
+  padding: 12px;
+  background: #f9f9f9;
+  border-radius: 6px;
+  border: 1px solid #e0e0e0;
+}
+
+.quick-edge-select label {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.edge-select-dropdown {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 12px;
+  background: white;
+  cursor: pointer;
+}
+
+.edge-select-dropdown:hover {
+  border-color: #2196f3;
+}
+
+.subflow-ref-info {
+  margin-bottom: 12px;
+}
+
+.subflow-mapping {
+  margin-top: 12px;
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+}
+
+.mapping-hint {
+  font-size: 11px;
+  color: #999;
+  margin-bottom: 8px;
+}
+
+.mapping-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.mapping-key {
+  width: 80px !important;
+  font-size: 12px;
+}
+
+.mapping-arrow {
+  color: #999;
+  font-size: 14px;
+}
+
+.mapping-value {
+  flex: 1;
   font-size: 12px;
 }
 </style>
