@@ -48,4 +48,19 @@ public class WorkflowController {
         workflowService.deleteWorkflow(id);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{id}/publish")
+    public ResponseEntity<WorkflowResponse> publish(@PathVariable Long id) {
+        return ResponseEntity.ok(workflowService.publishWorkflow(id));
+    }
+
+    @PostMapping("/{id}/unpublish")
+    public ResponseEntity<WorkflowResponse> unpublish(@PathVariable Long id) {
+        return ResponseEntity.ok(workflowService.unpublishWorkflow(id));
+    }
+
+    @GetMapping("/published")
+    public ResponseEntity<java.util.List<WorkflowResponse>> listPublished() {
+        return ResponseEntity.ok(workflowService.listPublishedWorkflows());
+    }
 }

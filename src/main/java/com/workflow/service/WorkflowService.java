@@ -65,6 +65,10 @@ public class WorkflowService {
         WorkflowDefinition def = workflowRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Workflow not found: " + id));
 
+        if ("PUBLISHED".equals(def.getStatus())) {
+            throw new RuntimeException("Cannot modify a published workflow. Unpublish it first.");
+        }
+
         if (request.getName() != null) {
             def.setName(request.getName());
         }
@@ -89,6 +93,49 @@ public class WorkflowService {
                 .orElseThrow(() -> new RuntimeException("Workflow not found: " + id));
         def.setStatus("ARCHIVED");
         workflowRepo.save(def);
+    }
+
+    @Transactional
+    public WorkflowResponse publishWorkflow(Long id) {
+        WorkflowDefinition def = workflowRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Workflow not found: " + id));
+
+        if ("PUBLISHED".equals(def.getStatus())) {
+            throw new RuntimeException("Workflow is already published");
+        }
+
+        List<NodeDefinition> nodes = nodeRepo.findByWorkflowId(id);
+        boolean hasStart = nodes.stream().anyMatch(n -> "START".equals(n.getNodeType()));
+        boolean hasEnd = nodes.stream().anyMatch(n -> "END".equals(n.getNodeType()));
+        if (!hasStart || !hasEnd) {
+            throw new RuntimeException("Workflow must have at least one START and one END node");
+        }
+
+        def.setStatus("PUBLISHED");
+        def.setPublishTime(java.time.LocalDateTime.now());
+        def = workflowRepo.save(def);
+        return toResponseBrief(def);
+    }
+
+    @Transactional
+    public WorkflowResponse unpublishWorkflow(Long id) {
+        WorkflowDefinition def = workflowRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Workflow not found: " + id));
+
+        if (!"PUBLISHED".equals(def.getStatus())) {
+            throw new RuntimeException("Workflow is not published");
+        }
+
+        def.setStatus("DRAFT");
+        def.setPublishTime(null);
+        def = workflowRepo.save(def);
+        return toResponseBrief(def);
+    }
+
+    public List<WorkflowResponse> listPublishedWorkflows() {
+        return workflowRepo.findByStatus("PUBLISHED").stream()
+                .map(this::toResponseBrief)
+                .collect(Collectors.toList());
     }
 
     private void saveGraphNodes(Long workflowId, String graphJson) {
