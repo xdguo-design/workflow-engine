@@ -4,11 +4,17 @@
       <span class="subflow-icon">📦</span>
       <span class="subflow-label">{{ data.label }}</span>
     </div>
-    <div class="subflow-node-source" v-if="data.subflowSource === 'workflow'">
+    <div class="subflow-node-source" v-if="data.refWorkflowId">
+      🔗 引用流程 #{{ data.refWorkflowId }}
+    </div>
+    <div class="subflow-node-source" v-else-if="data.subflowSource === 'workflow'">
       🔗 引用流程 #{{ data.subflowSourceId }}
     </div>
     <div class="subflow-node-count" v-if="data.subflowNodes">
-      {{ data.subflowNodes.length }} 节点 · {{ data.subflowEdges?.length || 0 }} 连线
+      {{ data.subflowNodes.length }} 节点 {{ data.subflowEdges?.length || 0 }} 连线
+    </div>
+    <div class="subflow-node-count" v-else-if="data.refWorkflowId">
+      已发布流程引用
     </div>
     <div class="subflow-node-hint">双击查看</div>
     <div class="subflow-node-type">子流程</div>
