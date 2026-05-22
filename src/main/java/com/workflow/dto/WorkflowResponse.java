@@ -14,6 +14,7 @@ public class WorkflowResponse {
     private String status;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    private LocalDateTime publishTime;
     private List<NodeDefinitionResponse> nodes;
     private List<EdgeDefinitionResponse> edges;
 

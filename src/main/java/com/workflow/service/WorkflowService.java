@@ -134,7 +134,8 @@ public class WorkflowService {
                     edge.setEdgeId(edgeJson.get("id").asText());
                     edge.setSourceNodeId(edgeJson.get("source").asText());
                     edge.setTargetNodeId(edgeJson.get("target").asText());
-                    edge.setLabel(edgeJson.has("label") ? edgeJson.get("label").asText() : "");
+                    String label = edgeJson.has("label") ? edgeJson.get("label").asText() : "";
+                    edge.setLabel(label);
                     JsonNode edgeData = edgeJson.get("data");
                     if (edgeData != null) {
                         if (edgeData.has("ruleType")) {
@@ -142,6 +143,10 @@ public class WorkflowService {
                         }
                         if (edgeData.has("ruleConfig")) {
                             edge.setRuleConfig(edgeData.get("ruleConfig").toString());
+                        }
+                        // 如果 ruleConfig 为空但 label 有值，将 label 作为 ruleConfig
+                        if (!edgeData.has("ruleConfig") && label != null && !label.isEmpty()) {
+                            edge.setRuleConfig(label);
                         }
                         if (edgeData.has("conditionGroup")) {
                             edge.setConditionGroup(edgeData.get("conditionGroup").toString());
@@ -168,6 +173,7 @@ public class WorkflowService {
         resp.setStatus(def.getStatus());
         resp.setCreateTime(def.getCreateTime());
         resp.setUpdateTime(def.getUpdateTime());
+        resp.setPublishTime(def.getPublishTime());
 
         List<NodeDefinition> nodes = nodeRepo.findByWorkflowId(def.getId());
         resp.setNodes(nodes.stream().map(n -> {
@@ -211,6 +217,7 @@ public class WorkflowService {
         resp.setStatus(def.getStatus());
         resp.setCreateTime(def.getCreateTime());
         resp.setUpdateTime(def.getUpdateTime());
+        resp.setPublishTime(def.getPublishTime());
         return resp;
     }
 }

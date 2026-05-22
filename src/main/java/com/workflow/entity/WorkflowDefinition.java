@@ -30,6 +30,8 @@ public class WorkflowDefinition {
 
     private LocalDateTime updateTime;
 
+    private LocalDateTime publishTime;
+
     @PrePersist
     protected void onCreate() {
         createTime = LocalDateTime.now();
