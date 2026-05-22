@@ -17,5 +17,8 @@ export default {
   executeWorkflow: (id, data) => http.post(`/workflows/${id}/execute`, data),
   getExecution: (id) => http.get(`/executions/${id}`),
   getNodeExecutions: (id) => http.get(`/executions/${id}/nodes`),
-  cancelExecution: (id) => http.post(`/executions/${id}/cancel`)
+  cancelExecution: (id) => http.post(`/executions/${id}/cancel`),
+  publishWorkflow: (id) => http.post(`/workflows/${id}/publish`),
+  unpublishWorkflow: (id) => http.post(`/workflows/${id}/unpublish`),
+  listPublishedWorkflows: () => http.get('/workflows/published')
 }
