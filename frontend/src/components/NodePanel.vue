@@ -49,23 +49,24 @@
         </div>
       </div>
 
-      <!-- 已有流程 Tab -->
+      <!-- 已发布流程 Tab -->
       <div v-show="activeTab === 'workflows'" class="tab-content">
-        <div class="content-hint">拖拽已有流程作为子流程</div>
-        <div v-if="store.workflows.length === 0" class="empty-tab">
-          暂无已保存的流程
+        <div class="content-hint">拖拽已发布流程作为子流程</div>
+        <div v-if="publishedWorkflows.length === 0" class="empty-tab">
+          暂无已发布的流程<br>
+          <span style="font-size:10px;color:#ccc;">请先发布一个流程</span>
         </div>
         <div
-          v-for="wf in store.workflows"
+          v-for="wf in publishedWorkflows"
           :key="wf.id"
           class="node-item node-subflow"
           draggable="true"
           @dragstart="onDragStartSubflow($event, 'workflow', wf.id)"
         >
-          <span class="node-icon subflow">🔗</span>
+          <span class="node-icon subflow">📦</span>
           <div class="subflow-info">
             <span class="subflow-name">{{ wf.name }}</span>
-            <span class="subflow-meta">v{{ wf.version }} · {{ wf.status }}</span>
+            <span class="subflow-meta">v{{ wf.version }} · 已发布</span>
           </div>
         </div>
       </div>
@@ -77,15 +78,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWorkflowStore } from '../stores/workflow.js'
 
 const store = useWorkflowStore()
 
+const publishedWorkflows = computed(() => store.publishedWorkflows)
+
 const tabs = [
   { id: 'basic', icon: '🔷', label: '基础节点' },
   { id: 'templates', icon: '📦', label: '内置模板' },
-  { id: 'workflows', icon: '🔗', label: '已有流程' }
+  { id: 'workflows', icon: '📦', label: '已发布流程' }
 ]
 
 const activeTab = ref('basic')
@@ -136,6 +139,10 @@ function stopResize() {
   document.body.style.cursor = ''
   document.body.style.userSelect = ''
 }
+
+onMounted(() => {
+  store.fetchPublishedWorkflows()
+})
 
 onUnmounted(() => {
   document.removeEventListener('mousemove', onResize)
