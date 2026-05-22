@@ -1,9 +1,0 @@
-spring:
-  datasource:
-    url: jdbc:sqlite:${workflow.db.path:./data/workflow.db}
-    driver-class-name: org.sqlite.JDBC
-  jpa:
-    database-platform: org.hibernate.community.dialect.SQLiteDialect
-    hibernate:
-      ddl-auto: update
-    show-sql: false

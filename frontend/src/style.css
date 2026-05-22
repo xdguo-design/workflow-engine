@@ -354,6 +354,35 @@ html, body, #app {
   margin-bottom: 20px;
 }
 
+.list-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 16px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.tab-btn {
+  padding: 8px 20px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: #666;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.15s;
+}
+
+.tab-btn:hover {
+  color: #1976d2;
+}
+
+.tab-btn.active {
+  color: #1976d2;
+  font-weight: 600;
+  border-bottom-color: #1976d2;
+}
+
 .list-toolbar {
   display: flex;
   gap: 12px;

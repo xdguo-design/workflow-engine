@@ -1,5 +1,6 @@
 <template>
   <div class="subflow-node-box" title="双击查看内部流程">
+    <Handle type="target" :position="Position.Top" />
     <div class="subflow-node-header">
       <span class="subflow-icon">📦</span>
       <span class="subflow-label">{{ data.label }}</span>
@@ -18,10 +19,13 @@
     </div>
     <div class="subflow-node-hint">双击查看</div>
     <div class="subflow-node-type">子流程</div>
+    <Handle type="source" :position="Position.Bottom" />
   </div>
 </template>
 
 <script setup>
+import { Handle, Position } from '@vue-flow/core'
+
 defineProps({
   data: { type: Object, required: true }
 })

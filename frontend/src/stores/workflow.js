@@ -248,7 +248,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return node
     } else if (sourceType === 'workflow') {
       // 从已发布流程创建（引用式）
-      const pubWf = publishedWorkflows.value.find(w => w.id === sourceId)
+      const pubWf = publishedWorkflows.value.find(w => String(w.id) === String(sourceId))
       if (!pubWf) return null
       const node = {
         id,

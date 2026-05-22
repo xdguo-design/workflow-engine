@@ -10,6 +10,7 @@
       <div class="dialog-body">
         <div class="subflow-canvas" ref="canvasRef">
           <VueFlow
+            id="subflow-viewer"
             v-if="displayNodes.length > 0"
             :nodes="displayNodes"
             :edges="displayEdges"

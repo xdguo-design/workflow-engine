@@ -1,6 +1,11 @@
 <template>
   <div v-if="!store.currentWorkflow" class="workflow-list">
     <h2>Workflow Engine</h2>
+    <div class="list-tabs">
+      <button :class="['tab-btn', statusFilter === 'all' ? 'active' : '']" @click="statusFilter = 'all'">全部</button>
+      <button :class="['tab-btn', statusFilter === 'DRAFT' ? 'active' : '']" @click="statusFilter = 'DRAFT'">草稿</button>
+      <button :class="['tab-btn', statusFilter === 'PUBLISHED' ? 'active' : '']" @click="statusFilter = 'PUBLISHED'">已发布</button>
+    </div>
     <div class="list-toolbar">
       <div class="search-box">
         <input v-model="searchKeyword" placeholder="搜索流程名称..." @input="onSearchInput" />
@@ -18,10 +23,10 @@
       </div>
     </div>
     <div v-if="store.loading">加载中...</div>
-    <div v-else-if="store.workflows.length === 0" class="empty-tip">
-      {{ searchKeyword ? '未找到匹配的流程' : '暂无流程，点击「新建流程」开始创建' }}
+    <div v-else-if="filteredWorkflows.length === 0" class="empty-tip">
+      {{ searchKeyword ? '未找到匹配的流程' : (statusFilter === 'PUBLISHED' ? '暂无已发布的流程' : statusFilter === 'DRAFT' ? '暂无草稿流程' : '暂无流程，点击「新建流程」开始创建') }}
     </div>
-    <div v-for="wf in store.workflows" :key="wf.id" class="workflow-card">
+    <div v-for="wf in filteredWorkflows" :key="wf.id" class="workflow-card">
       <div class="info" @click.stop="handleOpen(wf.id)">
         <h4>{{ wf.name }}</h4>
         <span class="meta">
@@ -195,6 +200,7 @@ const showMermaid = ref(false)
 const showTemplates = ref(false)
 const showTestPanel = ref(false)
 const searchKeyword = ref('')
+const statusFilter = ref('all')
 const testInputJson = ref('{\n  "score": 85,\n  "status": "active"\n}')
 const testExecuting = ref(false)
 const testInputMode = ref('form')
@@ -205,6 +211,11 @@ const nameInput = ref(null)
 const viewMode = ref('graph')
 const codeError = ref('')
 const expandedNodes = ref(new Set())
+
+const filteredWorkflows = computed(() => {
+  if (statusFilter.value === 'all') return store.workflows
+  return store.workflows.filter(wf => wf.status === statusFilter.value)
+})
 
 const startNodeSchema = computed(() => {
   const startNode = store.nodes.find(n => n.type === 'start')

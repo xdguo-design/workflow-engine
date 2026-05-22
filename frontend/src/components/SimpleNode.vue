@@ -1,8 +1,14 @@
 <template>
-  <div class="simple-node">{{ data.label }}</div>
+  <div class="simple-node">
+    <Handle type="target" :position="Position.Top" />
+    {{ data.label }}
+    <Handle type="source" :position="Position.Bottom" />
+  </div>
 </template>
 
 <script setup>
+import { Handle, Position } from '@vue-flow/core'
+
 defineProps({
   data: { type: Object, required: true }
 })

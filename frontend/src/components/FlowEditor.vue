@@ -110,7 +110,7 @@ import SubflowNode from './SubflowNode.vue'
 import SubflowViewer from './SubflowViewer.vue'
 
 const store = useWorkflowStore()
-const { screenToFlowPosition, updateNode, updateEdge } = useVueFlow()
+const { screenToFlowCoordinate, updateNode, updateEdge } = useVueFlow()
 
 const nodeTypes = {
   start: SimpleNode,
@@ -163,7 +163,7 @@ watch(
 // 默认边选项
 const defaultEdgeOptions = {
   type: 'smoothstep',
-  animated: false,
+  animated: true,
   markerEnd: MarkerType.ArrowClosed
 }
 
@@ -287,7 +287,7 @@ function onDrop(event) {
   const type = event.dataTransfer.getData('application/vueflow')
   if (!type) return
 
-  const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+  const position = screenToFlowCoordinate({ x: event.clientX, y: event.clientY })
 
   if (type.startsWith('__subflow__')) {
     const payload = type.replace('__subflow__', '')
