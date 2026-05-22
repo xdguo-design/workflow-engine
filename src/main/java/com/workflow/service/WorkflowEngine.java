@@ -134,6 +134,12 @@ public class WorkflowEngine {
                     break;
                 }
 
+                // SUBFLOW 节点：执行引用的子流程
+                if ("SUBFLOW".equals(currentNode.getNodeType())) {
+                    processSubflowNode(currentNode, executionContext);
+                    step.setOutputContext(toJsonSafe(executionContext));
+                }
+
                 // TASK 节点：执行任务
                 if ("TASK".equals(currentNode.getNodeType())) {
                     processTaskNode(currentNode, executionContext);
@@ -229,14 +235,25 @@ public class WorkflowEngine {
                                                      Map<String, String> edgeKeyToId) {
         EdgeDefinition defaultEdge = null;
 
+        log.info("===== 条件分支判断开始 =====");
+        log.info("上下文参数: {}", context);
+
         for (EdgeDefinition edge : edges) {
+            log.info("检查边: {} -> {}, label: {}, isDefault: {}",
+                edge.getSourceNodeId(), edge.getTargetNodeId(), edge.getLabel(), edge.getIsDefault());
+
             if (Boolean.TRUE.equals(edge.getIsDefault())) {
                 defaultEdge = edge;
+                log.info("  -> 标记为默认边");
                 continue;
             }
 
             String ruleType = edge.getRuleType();
             if (ruleType == null) ruleType = "EXPRESSION";
+
+            log.info("  -> ruleType: {}", ruleType);
+            log.info("  -> ruleConfig: {}", edge.getRuleConfig());
+            log.info("  -> conditionGroup: {}", edge.getConditionGroup());
 
             boolean matched = switch (ruleType) {
                 case "HTTP" -> evaluateHttpRule(edge.getRuleConfig(), context);
@@ -245,12 +262,16 @@ public class WorkflowEngine {
                 default -> evaluateExpressionRule(edge.getRuleConfig(), edge.getConditionGroup(), context);
             };
 
+            log.info("  -> 匹配结果: {}", matched);
+
             if (matched) {
+                log.info("  -> ✅ 选择此边");
                 return edge;
             }
         }
 
         if (defaultEdge != null) {
+            log.info("没有匹配的边，使用默认边: {} -> {}", defaultEdge.getSourceNodeId(), defaultEdge.getTargetNodeId());
             return defaultEdge;
         }
 
@@ -464,6 +485,159 @@ public class WorkflowEngine {
         return "number".equals(expected) && "integer".equals(actual);
     }
 
+    /**
+     * 处理子流程节点：加载并执行引用的流程
+     */
+    private void processSubflowNode(NodeDefinition node, Map<String, Object> parentContext) {
+        try {
+            // 解析节点配置
+            Map<String, Object> config = objectMapper.readValue(node.getConfig(), new TypeReference<>() {});
+            Long refWorkflowId = ((Number) config.get("refWorkflowId")).longValue();
+            String outputKey = config.get("outputKey") != null ? (String) config.get("outputKey") : "subflowResult";
+
+            // 加载引用的流程定义
+            WorkflowDefinition refWorkflow = workflowRepo.findById(refWorkflowId)
+                    .orElseThrow(() -> new RuntimeException("Referenced workflow not found: " + refWorkflowId));
+
+            if (!"PUBLISHED".equals(refWorkflow.getStatus())) {
+                throw new RuntimeException("Referenced workflow is not published: " + refWorkflowId);
+            }
+
+            // 应用输入映射
+            Map<String, Object> subflowContext = new HashMap<>();
+            @SuppressWarnings("unchecked")
+            Map<String, String> inputMapping = (Map<String, String>) config.get("inputMapping");
+            if (inputMapping != null) {
+                for (Map.Entry<String, String> entry : inputMapping.entrySet()) {
+                    String targetField = entry.getKey();
+                    String sourceExpr = entry.getValue();
+                    Object value;
+
+                    if (sourceExpr.startsWith("{{context.") && sourceExpr.endsWith("}}")) {
+                        // 从父上下文提取字段值
+                        String fieldPath = sourceExpr.substring(11, sourceExpr.length() - 2);
+                        value = getFieldValueByPath(parentContext, fieldPath);
+                    } else {
+                        // 使用字面量值
+                        value = sourceExpr;
+                    }
+
+                    subflowContext.put(targetField, value);
+                }
+            }
+
+            // 解析引用流程的图定义
+            Map<String, Object> graphData = objectMapper.readValue(refWorkflow.getGraphJson(), new TypeReference<>() {});
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> nodesData = (List<Map<String, Object>>) graphData.get("nodes");
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> edgesData = (List<Map<String, Object>>) graphData.get("edges");
+
+            List<NodeDefinition> refNodes = nodesData.stream()
+                    .map(n -> {
+                        NodeDefinition nd = new NodeDefinition();
+                        nd.setNodeId((String) n.get("id"));
+                        nd.setName((String) n.get("data"));
+                        nd.setNodeType((String) n.get("type"));
+                        nd.setConfig(n.get("config") != null ? n.get("config").toString() : null);
+                        nd.setInputSchema(n.get("inputSchema") != null ? n.get("inputSchema").toString() : null);
+                        return nd;
+                    })
+                    .collect(Collectors.toList());
+
+            List<EdgeDefinition> refEdges = edgesData.stream()
+                    .map(e -> {
+                        EdgeDefinition ed = new EdgeDefinition();
+                        ed.setEdgeId((String) e.get("id"));
+                        ed.setSourceNodeId((String) e.get("source"));
+                        ed.setTargetNodeId((String) e.get("target"));
+                        ed.setLabel((String) e.get("label"));
+                        ed.setRuleType((String) e.get("ruleType"));
+                        ed.setRuleConfig(e.get("ruleConfig") != null ? e.get("ruleConfig").toString() : null);
+                        ed.setConditionGroup(e.get("conditionGroup") != null ? e.get("conditionGroup").toString() : null);
+                        ed.setIsDefault((Boolean) e.get("isDefault"));
+                        return ed;
+                    })
+                    .collect(Collectors.toList());
+
+            // 执行子流程
+            Map<String, Object> subflowResult = executeSubflow(refNodes, refEdges, subflowContext);
+
+            // 将结果写回父上下文
+            parentContext.put(outputKey, subflowResult);
+
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to parse subflow node config", e);
+        }
+    }
+
+    /**
+     * 执行子流程
+     */
+    private Map<String, Object> executeSubflow(List<NodeDefinition> refNodes, List<EdgeDefinition> refEdges, Map<String, Object> inputContext) {
+        Map<String, NodeDefinition> nodeMap = refNodes.stream()
+                .collect(Collectors.toMap(NodeDefinition::getNodeId, n -> n));
+        Map<String, List<EdgeDefinition>> outgoingEdges = refEdges.stream()
+                .collect(Collectors.groupingBy(EdgeDefinition::getSourceNodeId));
+
+        NodeDefinition startNode = refNodes.stream()
+                .filter(n -> "START".equals(n.getNodeType()))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("No START node found in subflow"));
+
+        Map<String, Object> executionContext = new HashMap<>(inputContext);
+        NodeDefinition currentNode = startNode;
+
+        while (currentNode != null) {
+            // END 节点：结束子流程
+            if ("END".equals(currentNode.getNodeType())) {
+                return processEndNodeReturn(currentNode, executionContext);
+            }
+
+            // TASK 节点：执行任务
+            if ("TASK".equals(currentNode.getNodeType())) {
+                processTaskNode(currentNode, executionContext);
+            }
+
+            // SUBFLOW 节点：递归执行
+            if ("SUBFLOW".equals(currentNode.getNodeType())) {
+                processSubflowNode(currentNode, executionContext);
+            }
+
+            // CONDITION 节点：判断分支
+            if ("CONDITION".equals(currentNode.getNodeType())) {
+                // 查找下一条边
+                List<EdgeDefinition> outEdges = outgoingEdges.getOrDefault(
+                        currentNode.getNodeId(), Collections.emptyList());
+
+                if (outEdges.isEmpty()) {
+                    break;
+                }
+
+                EdgeDefinition chosenEdge = evaluateConditionBranch(outEdges, executionContext, new ArrayList<>(), new HashMap<>());
+                if (chosenEdge != null) {
+                    currentNode = nodeMap.get(chosenEdge.getTargetNodeId());
+                    continue;
+                } else {
+                    break;
+                }
+            }
+
+            // 非条件节点：走第一条出边
+            List<EdgeDefinition> outEdges = outgoingEdges.getOrDefault(
+                    currentNode.getNodeId(), Collections.emptyList());
+
+            if (outEdges.isEmpty()) {
+                break;
+            }
+
+            EdgeDefinition nextEdge = outEdges.get(0);
+            currentNode = nodeMap.get(nextEdge.getTargetNodeId());
+        }
+
+        return executionContext;
+    }
+
     private void processTaskNode(NodeDefinition node, Map<String, Object> context) {
         // 检查是否有执行类型配置
         if (node.getConfig() != null && !node.getConfig().isEmpty()) {
@@ -503,15 +677,29 @@ public class WorkflowEngine {
 
     boolean evaluateConditionGroup(ConditionGroupDto group, Map<String, Object> context) {
         if (group.getConditions() == null || group.getConditions().isEmpty()) {
+            log.info("  -> 条件组为空，返回 false");
             return false;
         }
+        log.info("  -> 逻辑关系: {}, 条件数量: {}", group.getLogic(), group.getConditions().size());
+
         for (ConditionDto condition : group.getConditions()) {
             Object fieldValue = context.get(condition.getField());
+            log.info("  -> 检查条件: field={}, operator={}, value={}, fieldValue={}",
+                condition.getField(), condition.getOperator(), condition.getValue(), fieldValue);
             boolean result = evaluateOperator(fieldValue, condition.getOperator(), condition.getValue());
-            if ("AND".equals(group.getLogic()) && !result) return false;
-            if ("OR".equals(group.getLogic()) && result) return true;
+            log.info("  -> 条件结果: {}", result);
+            if ("AND".equals(group.getLogic()) && !result) {
+                log.info("  -> AND 逻辑，条件不满足，返回 false");
+                return false;
+            }
+            if ("OR".equals(group.getLogic()) && result) {
+                log.info("  -> OR 逻辑，条件满足，返回 true");
+                return true;
+            }
         }
-        return "AND".equals(group.getLogic());
+        boolean finalResult = "AND".equals(group.getLogic());
+        log.info("  -> 最终结果: {}", finalResult);
+        return finalResult;
     }
 
     boolean evaluateOperator(Object fieldValue, String operator, String expectedValue) {
