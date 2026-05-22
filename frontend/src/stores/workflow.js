@@ -80,6 +80,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const executionResult = ref(null)
   const nodeExecutions = ref([])
   const loading = ref(false)
+  const publishedWorkflows = ref([])
 
   let nodeIdCounter = 0
   let edgeIdCounter = 0
@@ -210,36 +211,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
       nodes.value = [...nodes.value, node]
       return node
     } else if (sourceType === 'workflow') {
-      // 从已有流程创建
-      try {
-        const res = await api.getWorkflow(sourceId)
-        const wf = res.data
-        let subflowNodes = []
-        let subflowEdges = []
-        if (wf.graphJson) {
-          const graph = JSON.parse(wf.graphJson)
-          subflowNodes = graph.nodes || []
-          subflowEdges = graph.edges || []
+      // 从已发布流程创建（引用式）
+      const pubWf = publishedWorkflows.value.find(w => w.id === sourceId)
+      if (!pubWf) return null
+      const node = {
+        id,
+        type: 'subflow',
+        position,
+        data: {
+          label: pubWf.name,
+          description: `引用已发布流程 #${pubWf.id}`,
+          refWorkflowId: pubWf.id,
+          refWorkflowName: pubWf.name,
+          inputMapping: {},
+          outputKey: 'subflowResult'
         }
-        const node = {
-          id,
-          type: 'subflow',
-          position,
-          data: {
-            label: wf.name,
-            description: `引用流程 #${wf.id}`,
-            subflowSource: 'workflow',
-            subflowSourceId: sourceId,
-            subflowNodes,
-            subflowEdges
-          }
-        }
-        nodes.value = [...nodes.value, node]
-        return node
-      } catch (e) {
-        console.error('Failed to load workflow for subflow:', e)
-        return null
       }
+      nodes.value = [...nodes.value, node]
+      return node
     }
     return null
   }
@@ -328,6 +317,26 @@ export const useWorkflowStore = defineStore('workflow', () => {
     executionSteps.value = []
   }
 
+  async function fetchPublishedWorkflows() {
+    try {
+      const res = await api.listPublishedWorkflows()
+      publishedWorkflows.value = res.data
+    } catch (e) {
+      console.error('Failed to fetch published workflows:', e)
+      publishedWorkflows.value = []
+    }
+  }
+
+  async function publishWorkflow(id) {
+    const res = await api.publishWorkflow(id)
+    return res.data
+  }
+
+  async function unpublishWorkflow(id) {
+    const res = await api.unpublishWorkflow(id)
+    return res.data
+  }
+
   function wasNodeExecuted(nodeId) {
     return executedNodeIds.value.includes(nodeId)
   }
@@ -385,6 +394,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     addEdge, updateEdgeData, updateEdgeLabel, removeEdge,
     executeWorkflow, executeWorkflowOn, loadMermaidGraph,
     hasUnsavedChanges, getTemplates, getTemplateById,
-    clearExecutionResult, wasNodeExecuted, wasEdgeExecuted
+    clearExecutionResult, wasNodeExecuted, wasEdgeExecuted,
+    publishedWorkflows, fetchPublishedWorkflows, publishWorkflow, unpublishWorkflow
   }
 })
